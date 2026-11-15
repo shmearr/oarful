@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>QWROW — Single Scull Sprint</title>
+  </head>
+  <body>
+    <div id="app">
+      <div id="game-wrapper">
+        <div id="game-container"></div>
+
+        <!-- Minimal Stage 1 HUD -->
+        <div id="hud-top">
+          <div class="hud-card">
+            <span class="hud-label">DISTANCE</span>
+            <span id="hud-distance" class="hud-val">0.0 / 500 m</span>
+          </div>
+          <div class="hud-card">
+            <span class="hud-label">TIME</span>
+            <span id="hud-time" class="hud-val">0:00.00</span>
+            <span id="hud-penalty" class="hud-sub hidden">+0s pen (0:00.00)</span>
+          </div>
+          <div class="hud-card">
+            <span class="hud-label">SPEED</span>
+            <span id="hud-speed" class="hud-val">0.00 m/s</span>
+          </div>
+          <div class="hud-card balance-card">
+            <span class="hud-label">BALANCE <span id="balance-value">0.0°</span></span>
+            <div class="balance-track">
+              <div class="balance-center"></div>
+              <div id="balance-needle" class="balance-needle"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Top-down heading & lateral drift inset -->
+        <div id="inset-panel">
+          <div class="inset-title">LANE / HEADING</div>
+          <canvas id="inset-canvas" width="180" height="86"></canvas>
+        </div>
+
+        <!-- Control hints -->
+        <div id="hud-hints">
+          <span><kbd>Q</kbd>/<kbd>A</kbd> Near Oar</span>
+          <span><kbd>W</kbd>/<kbd>Z</kbd> Far Oar</span>
+          <span><kbd>P</kbd> Leg Drive</span>
+          <span><kbd>O</kbd> Recovery</span>
+          <span><kbd>R</kbd> Reset</span>
+          <span><kbd>F2</kbd> Debug</span>
+        </div>
+
+        <!-- Status banner (Capsize / Finish) -->
+        <div id="crab-alert" class="hidden">CRAB!</div>
+        <div id="status-banner" class="hidden">
+          <div id="status-title"></div>
+          <div id="status-sub"></div>
+        </div>
+
+        <!-- F2 Debug Overlay -->
+        <div id="debug-overlay" class="hidden">
+          <div class="debug-header">PHYSICS DEBUG (F2)</div>
+          <pre id="debug-telemetry"></pre>
+          <div id="debug-sliders"></div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
