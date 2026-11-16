@@ -14,7 +14,7 @@ export const PHYSICS_CONFIG = {
   boatLength: 8.2,
   bowOffset: 4.1, // Distance from boat centre to bow tip
   sternOffset: 4.1,
-  yawInertia: 340.0, // kg·m²
+  yawInertia: 820.0, // kg·m²
   riggerHalfSpan: 0.80, // Lateral distance from centreline to oarlock/blade centre
 
   // Hydrodynamic hull drag
@@ -23,8 +23,8 @@ export const PHYSICS_CONFIG = {
   longDragLin: 1.5,
   latDragQuad: 55.0,
   latDragLin: 18.0,
-  yawDragQuad: 45.0,
-  yawDragLin: 14.0,
+  yawDragQuad: 240.0,
+  yawDragLin: 95.0,
 
   // Oar geometry & angular joint
   oarInboard: 0.88,

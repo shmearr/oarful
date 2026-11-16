@@ -101,6 +101,7 @@ export class RaceScene extends Phaser.Scene {
     this.prevState = cloneState(this.state);
     this.accumulator = 0;
     this.waterRenderer.splashes = [];
+    this.hud.reset();
   }
 
   update(_time, deltaMs) {
@@ -129,7 +130,7 @@ export class RaceScene extends Phaser.Scene {
     const { nearHandle } = this.boatRenderer.update(renderState, this.boatScreenX);
     this.rowerRenderer.update(renderState, this.boatScreenX, nearHandle);
 
-    this.hud.update(this.state);
+    this.hud.update(this.state, frameDt);
     this.insetMap.update(this.state);
     this.debugOverlay.update(this.state);
   }

@@ -6,6 +6,8 @@ import { createEmptyInput } from '../src/config/controls.js';
 import { createInitialState, stepSimulation } from '../src/physics/simulation.js';
 import { formatTime, runHeadlessRace } from './helpers/runner.js';
 import { createPrng } from './helpers/prng.js';
+import { STEERING_CONFIG } from '../src/config/steering.js';
+import { evaluateSteeringHint, getDriftSeverity, getHeadingStatus, SteeringHintController } from '../src/ui/steeringFeedback.js';
 
 function logReport(name, result, expectedOutcomeMet) {
   console.log(
@@ -63,7 +65,7 @@ test('(a2) Competent player with seeded timing jitter finishes around 1:45-2:30'
   let qLag = 0;
   let wLag = 0;
   let pDelay = 0;
-  const strokePeriod = 2.75;
+  const strokePeriod = 3.6;
 
   const result = runHeadlessRace({
     inputFn: (t, s) => {
@@ -348,4 +350,66 @@ test('(j) Boundary penalty: one crossing gives +3s once, re-arms only after retu
   assert.ok(Math.abs((s.penalisedTime - s.raceTime) - 6.0) < 1e-9, 'Penalised time should include 6.0s');
 
   console.log(`[REPORT] (j) Boundary penalty | penalties=${s.penaltyCount} | extraTime=${(s.penalisedTime - s.raceTime).toFixed(1)}s | pass=true`);
+});
+
+test('(k) Steering feedback matches one-oar physics yaw and corrective oar reverses yaw', () => {
+  // 1. Near oar only (Q) -> turns negative heading (left)
+  const nearOnly = runHeadlessRace({
+    inputFn: (t) => {
+      const base = idealRhythmInput(t);
+      return { q: base.q, w: false, o: base.o, p: base.p };
+    },
+    maxTime: 1.8
+  });
+  assert.ok(nearOnly.finalHeading < -0.1, `Near oar only should turn negative (left), got ${nearOnly.finalHeading.toFixed(3)}`);
+  assert.equal(getHeadingStatus(nearOnly.finalHeading).label, 'Veering left');
+
+  const nearHint = evaluateSteeringHint(nearOnly.state.boat);
+  assert.equal(nearHint.correctiveOar, 'far', 'Veering left must recommend far oar (W/Z)');
+
+  // 2. Far oar only (W) -> turns positive heading (right)
+  const farOnly = runHeadlessRace({
+    inputFn: (t) => {
+      const base = idealRhythmInput(t);
+      return { q: false, w: base.w, o: base.o, p: base.p };
+    },
+    maxTime: 1.8
+  });
+  assert.ok(farOnly.finalHeading > 0.1, `Far oar only should turn positive (right), got ${farOnly.finalHeading.toFixed(3)}`);
+  assert.equal(getHeadingStatus(farOnly.finalHeading).label, 'Veering right');
+
+  const farHint = evaluateSteeringHint(farOnly.state.boat);
+  assert.equal(farHint.correctiveOar, 'near', 'Veering right must recommend near oar (Q/A)');
+
+  // 3. Verify applying the recommended corrective oar reverses yaw
+  const correctedState = nearOnly.state;
+  const headingBefore = correctedState.boat.heading;
+  for (let i = 0; i < 120 * 3; i++) {
+    const t = i * PHYSICS_CONFIG.fixedDt;
+    const base = idealRhythmInput(t);
+    // Apply only the recommended corrective oar ('far' => w)
+    stepSimulation(correctedState, { q: false, w: base.w, o: base.o, p: base.p }, PHYSICS_CONFIG.fixedDt, PHYSICS_CONFIG);
+  }
+  assert.ok(
+    correctedState.boat.heading > headingBefore,
+    `Recommended far oar must increase heading from ${headingBefore.toFixed(3)}, got ${correctedState.boat.heading.toFixed(3)}`
+  );
+
+  // 4. Verify status, severity thresholds, and hysteresis
+  assert.equal(getHeadingStatus(0).label, 'Straight');
+  assert.equal(getDriftSeverity(1.5), 'green');
+  assert.equal(getDriftSeverity(4.0), 'amber');
+  assert.equal(getDriftSeverity(5.5), 'red');
+
+  const ctrl = new SteeringHintController(STEERING_CONFIG);
+  const s = createInitialState(PHYSICS_CONFIG);
+  s.boat.heading = -0.05;
+  const h1 = ctrl.update(s, 0.1);
+  assert.equal(h1.correctiveOar, 'far');
+  // Returning just inside straight threshold while holdTimer > 0 should persist (no flicker)
+  s.boat.heading = 0;
+  const h2 = ctrl.update(s, 0.1);
+  assert.equal(h2.correctiveOar, 'far');
+
+  console.log(`[REPORT] (k) Steering feedback | nearHdg=${nearOnly.finalHeading.toFixed(3)} (rec=${nearHint.correctiveOar}) | farHdg=${farOnly.finalHeading.toFixed(3)} (rec=${farHint.correctiveOar}) | pass=true`);
 });

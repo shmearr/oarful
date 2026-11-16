@@ -35,19 +35,29 @@
         </div>
 
         <!-- Top-down heading & lateral drift inset -->
-        <div id="inset-panel">
-          <div class="inset-title">LANE / HEADING</div>
-          <canvas id="inset-canvas" width="180" height="86"></canvas>
+        <div id="inset-panel" class="severity-green">
+          <div class="inset-header">
+            <span class="inset-title">LANE</span>
+            <span id="inset-status" class="inset-status status-straight">Straight</span>
+          </div>
+          <canvas id="inset-canvas" width="216" height="82"></canvas>
+          <div id="inset-offcentre" class="inset-offcentre severity-text-green">Off-centre: 0.0 m</div>
         </div>
 
+        <!-- Contextual steering hint -->
+        <div id="steering-hint" class="hidden"></div>
+
         <!-- Control hints -->
-        <div id="hud-hints">
-          <span><kbd>Q</kbd>/<kbd>A</kbd> Near Oar</span>
-          <span><kbd>W</kbd>/<kbd>Z</kbd> Far Oar</span>
-          <span><kbd>P</kbd> Leg Drive</span>
-          <span><kbd>O</kbd> Recovery</span>
-          <span><kbd>R</kbd> Reset</span>
-          <span><kbd>F2</kbd> Debug</span>
+        <div id="hud-bottom">
+          <div id="steering-explainer"></div>
+          <div id="hud-hints">
+            <span><kbd>Q</kbd>/<kbd>A</kbd> Near Oar (Left)</span>
+            <span><kbd>W</kbd>/<kbd>Z</kbd> Far Oar (Right)</span>
+            <span><kbd>P</kbd> Leg Drive</span>
+            <span><kbd>O</kbd> Recovery</span>
+            <span><kbd>R</kbd> Reset</span>
+            <span><kbd>F2</kbd> Debug</span>
+          </div>
         </div>
 
         <!-- Status banner (Capsize / Finish) -->
