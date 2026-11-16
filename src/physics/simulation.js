@@ -11,6 +11,10 @@ import { createBalanceState, stepBalance } from './balance.js';
 import { createFatigueState, stepFatigue } from './fatigue.js';
 
 export function createInitialState(params = PHYSICS_CONFIG, overrides = {}) {
+  const boatOverrides = {
+    x: -params.bowOffset,
+    ...(overrides.boat || {})
+  };
   const state = {
     raceState: 'racing', // 'countdown' | 'racing' | 'capsized' | 'finished'
     elapsedTime: 0,
@@ -20,7 +24,7 @@ export function createInitialState(params = PHYSICS_CONFIG, overrides = {}) {
     outsideBoundary: false,
     boundaryArmed: true,
     timerStarted: false,
-    boat: createBoatState(overrides.boat),
+    boat: createBoatState(boatOverrides),
     rower: {
       seatPos: 0,
       seatVel: 0,
