@@ -25,6 +25,7 @@ export const PHYSICS_CONFIG = {
   latDragLin: 18.0,
   yawDragQuad: 110.0,
   yawDragLin: 38.0,
+  bladeYawDamping: 260.0, // Extra rotational yaw damping per submerged blade
 
   // Oar geometry & angular joint
   oarInboard: 0.88,

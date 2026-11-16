@@ -26,10 +26,14 @@
             <span id="hud-speed" class="hud-val">0.00 m/s</span>
           </div>
           <div class="hud-card balance-card">
-            <span class="hud-label">BALANCE <span id="balance-value">0.0°</span></span>
+            <span class="hud-label">BALANCE <span id="balance-value">+0.0°</span></span>
             <div class="balance-track">
               <div class="balance-center"></div>
               <div id="balance-needle" class="balance-needle"></div>
+            </div>
+            <div class="balance-ends">
+              <span>← CAPSIZE (FAR)</span>
+              <span>(NEAR) CAPSIZE →</span>
             </div>
           </div>
         </div>
@@ -45,7 +49,7 @@
         </div>
 
         <!-- Contextual steering hint -->
-        <div id="steering-hint" class="hidden"></div>
+        <div id="steering-hint" class="hint-neutral">On course</div>
 
         <!-- Control hints -->
         <div id="hud-bottom">

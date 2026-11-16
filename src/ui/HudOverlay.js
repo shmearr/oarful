@@ -37,7 +37,8 @@ export class HudOverlay {
   reset() {
     this.hintController.reset();
     if (this.steeringHintEl) {
-      this.steeringHintEl.classList.add('hidden');
+      this.steeringHintEl.textContent = 'On course';
+      this.steeringHintEl.className = 'hint-neutral';
     }
   }
 
@@ -58,23 +59,48 @@ export class HudOverlay {
     const isCrab = state.oars.near.crabSeverity > 0.25 || state.oars.far.crabSeverity > 0.25;
     this.crabAlertEl.classList.toggle('hidden', !isCrab || state.raceState !== 'racing');
 
-    // Contextual steering hint (single message, hysteresis-filtered, hidden when straight & safe)
+    // Contextual steering hint (neutral "On course" when straight & safe; Sideways! at priority 3)
     const hint = this.hintController.update(state, dt);
     if (this.steeringHintEl) {
-      if (hint) {
-        this.steeringHintEl.textContent = hint.message;
-        this.steeringHintEl.className = hint.priority >= 2 ? 'hint-urgent' : 'hint-warn';
-      } else {
+      if (state.raceState !== 'racing') {
         this.steeringHintEl.className = 'hidden';
+      } else if (hint) {
+        this.steeringHintEl.textContent = hint.message;
+        if (hint.priority >= 3) {
+          this.steeringHintEl.className = 'hint-sideways';
+        } else if (hint.priority >= 2) {
+          this.steeringHintEl.className = 'hint-urgent';
+        } else {
+          this.steeringHintEl.className = 'hint-warn';
+        }
+      } else {
+        this.steeringHintEl.textContent = 'On course';
+        this.steeringHintEl.className = 'hint-neutral';
       }
     }
 
-    // Signed roll bar (-capsizeAngle to +capsizeAngle mapped to 0%..100%)
-    const norm = Math.max(-1, Math.min(1, state.balance.roll / PHYSICS_CONFIG.capsizeAngle));
-    const pct = 50 + norm * 48;
+    // Signed roll bar mapped strictly to [-capsizeAngle, +capsizeAngle] at 0%..100%
+    const ratio = state.balance.roll / PHYSICS_CONFIG.capsizeAngle;
+    const clampedRatio = Math.max(-1, Math.min(1, ratio));
+    const pct = 50 + clampedRatio * 50;
+    const absRatio = Math.abs(ratio);
+
     this.balanceNeedleEl.style.left = `${pct}%`;
-    this.balanceNeedleEl.classList.toggle('danger', Math.abs(norm) > 0.65);
-    this.balanceValueEl.textContent = `${(state.balance.roll * (180 / Math.PI)).toFixed(1)}°`;
+    this.balanceNeedleEl.classList.toggle(
+      'amber',
+      absRatio >= STEERING_CONFIG.balanceAmberRatio && absRatio < STEERING_CONFIG.balanceDangerRatio
+    );
+    this.balanceNeedleEl.classList.toggle('danger', absRatio >= STEERING_CONFIG.balanceDangerRatio);
+
+    const deg = state.balance.roll * (180 / Math.PI);
+    const dirTag = Math.abs(deg) < 1.5 ? '' : deg < 0 ? ' (Far ↑)' : ' (Near ↓)';
+    this.balanceValueEl.textContent = `${deg >= 0 ? '+' : ''}${deg.toFixed(1)}°${dirTag}`;
+    this.balanceValueEl.className =
+      absRatio >= STEERING_CONFIG.balanceDangerRatio
+        ? 'balance-val-danger'
+        : absRatio >= STEERING_CONFIG.balanceAmberRatio
+          ? 'balance-val-amber'
+          : '';
 
     if (state.raceState === 'capsized') {
       this.statusBannerEl.classList.remove('hidden');

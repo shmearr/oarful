@@ -1,20 +1,30 @@
 /**
- * Pure presentation logic for lane/steering status, severity, and contextual hints.
- * Derives corrective oar recommendations directly from the physics sign convention:
+ * Pure presentation logic for lane/steering status, severity, Sideways! state,
+ * and hysteresis-filtered contextual hints.
+ *
+ * Corrective oar recommendations are derived directly from physics:
  *   yawTorque = (farForce - nearForce) * riggerHalfSpan
- *   - Near oar (Q/A) creates negative yaw -> turns bow toward -y (left in top-down).
- *   - Far oar (W/Z) creates positive yaw -> turns bow toward +y (right in top-down).
+ *   - Near oar (Q) creates negative yaw -> turns bow toward -y (top buoy line ↑).
+ *   - Far oar (W) creates positive yaw -> turns bow toward +y (bottom buoy line ↓).
  */
 
 import { PHYSICS_CONFIG } from '../config/physics.js';
 import { STEERING_CONFIG } from '../config/steering.js';
 
+export function normalizeAngle(rad) {
+  return Math.atan2(Math.sin(rad), Math.cos(rad));
+}
+
 export function getHeadingStatus(heading, cfg = STEERING_CONFIG) {
-  if (heading < -cfg.veeringHeadingRad) {
-    return { code: 'left', label: 'Veering left' };
+  const h = normalizeAngle(heading);
+  if (Math.abs(h) >= cfg.sidewaysHeadingRad) {
+    return { code: 'sideways', label: 'Sideways!' };
   }
-  if (heading > cfg.veeringHeadingRad) {
-    return { code: 'right', label: 'Veering right' };
+  if (h < -cfg.veeringHeadingRad) {
+    return { code: 'top', label: 'Veering top ↑' };
+  }
+  if (h > cfg.veeringHeadingRad) {
+    return { code: 'bottom', label: 'Veering bottom ↓' };
   }
   return { code: 'straight', label: 'Straight' };
 }
@@ -31,61 +41,79 @@ export function formatOffCentre(y) {
   if (Math.abs(y) < 0.05) {
     return 'Off-centre: 0.0 m';
   }
-  const side = y < 0 ? 'left' : 'right';
+  const dir = y < 0 ? 'top ↑' : 'bottom ↓';
   const sign = y < 0 ? '-' : '+';
-  return `Off-centre: ${sign}${abs} m (${side})`;
+  return `Off-centre: ${sign}${abs} m (${dir})`;
 }
 
 /**
- * Computes the corrective oar ('near' or 'far') and contextual hint message
- * from current boat state.
+ * Evaluates raw candidate hint from boat physics state using entry thresholds.
  */
 export function evaluateSteeringHint(boat, cfg = STEERING_CONFIG, physicsCfg = PHYSICS_CONFIG) {
-  const absY = Math.abs(boat.y);
+  const h = normalizeAngle(boat.heading);
   const projectedY = boat.y + boat.vy * cfg.projectedPathLookaheadSec;
-  const headingLeft = boat.heading < -cfg.veeringHeadingRad;
-  const headingRight = boat.heading > cfg.veeringHeadingRad;
 
-  // Priority 1: Imminent buoy-line warning (near boundary or projected to cross ±6m)
-  const nearLeftBuoy = boat.y <= -cfg.buoyProximityWarningM || (projectedY <= -physicsCfg.laneHalfWidth && boat.vy < -0.2);
-  const nearRightBuoy = boat.y >= cfg.buoyProximityWarningM || (projectedY >= physicsCfg.laneHalfWidth && boat.vy > 0.2);
+  // Priority 3: Sideways! (|heading| >= 45 deg) — suppresses ordinary hints
+  if (Math.abs(h) >= cfg.sidewaysHeadingRad) {
+    // h < 0 (pointing toward top/-y): need +yaw => far oar (W)
+    // h > 0 (pointing toward bottom/+y): need -yaw => near oar (Q)
+    const correctiveOar = h < 0 ? 'far' : 'near';
+    const key = correctiveOar === 'far' ? 'W' : 'Q';
+    return {
+      priority: 3,
+      type: `sideways-${correctiveOar}`,
+      direction: correctiveOar,
+      correctiveOar,
+      message: `Sideways! Row one oar to turn back — pull ${key}`
+    };
+  }
 
-  if (nearLeftBuoy) {
-    // Drifting toward -y (left buoy): need +yaw (turn right) => far oar (W/Z)
+  // Priority 2: Drift toward top (-y) or bottom (+y) buoy line
+  const nearTopBuoy =
+    boat.y <= -cfg.hintDriftEnterM ||
+    (projectedY <= -physicsCfg.laneHalfWidth && boat.vy < -0.25);
+  const nearBottomBuoy =
+    boat.y >= cfg.hintDriftEnterM ||
+    (projectedY >= physicsCfg.laneHalfWidth && boat.vy > 0.25);
+
+  if (nearTopBuoy) {
+    // Drifting toward -y (top buoy): need +yaw => far oar (W)
     return {
       priority: 2,
-      type: 'buoy-left',
+      type: 'buoy-top',
+      direction: 'far',
       correctiveOar: 'far',
-      message: "You're drifting towards the left buoy line — pull harder on the right oar (W/Z)"
+      message: 'Drifting towards the top buoy line ↑ — pull W harder'
     };
   }
-  if (nearRightBuoy) {
-    // Drifting toward +y (right buoy): need -yaw (turn left) => near oar (Q/A)
+  if (nearBottomBuoy) {
+    // Drifting toward +y (bottom buoy): need -yaw => near oar (Q)
     return {
       priority: 2,
-      type: 'buoy-right',
+      type: 'buoy-bottom',
+      direction: 'near',
       correctiveOar: 'near',
-      message: "You're drifting towards the right buoy line — pull harder on the left oar (Q/A)"
+      message: 'Drifting towards the bottom buoy line ↓ — pull Q harder'
     };
   }
 
-  // Priority 2: Ordinary veering hints
-  if (headingLeft) {
-    // Veering left (heading < 0): need +yaw => far oar (W/Z)
+  // Priority 1: Ordinary veering beyond minimum heading-error threshold
+  if (h < -cfg.hintHeadingEnterRad) {
     return {
       priority: 1,
-      type: 'veer-left',
+      type: 'veer-top',
+      direction: 'far',
       correctiveOar: 'far',
-      message: 'Pull harder on the right oar (W/Z)'
+      message: 'Pull W harder'
     };
   }
-  if (headingRight) {
-    // Veering right (heading > 0): need -yaw => near oar (Q/A)
+  if (h > cfg.hintHeadingEnterRad) {
     return {
       priority: 1,
-      type: 'veer-right',
+      type: 'veer-bottom',
+      direction: 'near',
       correctiveOar: 'near',
-      message: 'Pull harder on the left oar (Q/A)'
+      message: 'Pull Q harder'
     };
   }
 
@@ -93,18 +121,37 @@ export function evaluateSteeringHint(boat, cfg = STEERING_CONFIG, physicsCfg = P
 }
 
 /**
- * Stateful hysteresis wrapper to prevent rapid hint flickering around thresholds.
+ * Stateful persistence + hysteresis controller:
+ * - Requires condition to persist `hintPersistInSec` before showing.
+ * - Uses separate exit thresholds (`hintHeadingExitRad`, `hintDriftExitM`, `sidewaysExitRad`).
+ * - Prevents switching directly between opposite directions within `hintMinHoldSec` (~1s).
  */
 export class SteeringHintController {
   constructor(cfg = STEERING_CONFIG) {
     this.cfg = cfg;
     this.activeHint = null;
     this.holdTimer = 0;
+    this.pendingType = null;
+    this.pendingTimer = 0;
   }
 
   reset() {
     this.activeHint = null;
     this.holdTimer = 0;
+    this.pendingType = null;
+    this.pendingTimer = 0;
+  }
+
+  _stillValidForActive(boat) {
+    const h = normalizeAngle(boat.heading);
+    if (!this.activeHint) return false;
+    if (this.activeHint.priority === 3) {
+      return Math.abs(h) > this.cfg.sidewaysExitRad;
+    }
+    if (this.activeHint.priority === 2) {
+      return Math.abs(boat.y) > this.cfg.hintDriftExitM;
+    }
+    return Math.abs(h) > this.cfg.hintHeadingExitRad;
   }
 
   update(state, dt) {
@@ -113,30 +160,54 @@ export class SteeringHintController {
       return null;
     }
 
-    const candidate = evaluateSteeringHint(state.boat, this.cfg);
+    const boat = state.boat;
+    const candidate = evaluateSteeringHint(boat, this.cfg);
     this.holdTimer = Math.max(0, this.holdTimer - dt);
 
     if (candidate) {
-      // Imminent buoy warning immediately supersedes lower-priority veering hint
-      if (!this.activeHint || candidate.priority > this.activeHint.priority) {
+      // Sideways! (priority 3) appears immediately if already active or persisted
+      if (!this.activeHint) {
+        if (this.pendingType === candidate.type) {
+          this.pendingTimer += dt;
+        } else {
+          this.pendingType = candidate.type;
+          this.pendingTimer = dt;
+        }
+        if (this.pendingTimer >= this.cfg.hintPersistInSec || candidate.priority === 3) {
+          this.activeHint = candidate;
+          this.holdTimer = this.cfg.hintMinHoldSec;
+          this.pendingType = null;
+          this.pendingTimer = 0;
+        }
+        return this.activeHint;
+      }
+
+      // Higher-priority state (e.g. Sideways! or buoy warning) supersedes lower priority
+      if (candidate.priority > this.activeHint.priority) {
         this.activeHint = candidate;
         this.holdTimer = this.cfg.hintMinHoldSec;
         return this.activeHint;
       }
-      if (this.holdTimer <= 0 && candidate.type !== this.activeHint.type) {
+
+      // Prevent switching directly between opposite directions within hintMinHoldSec (~1s)
+      if (candidate.direction !== this.activeHint.direction && this.holdTimer > 0) {
+        return this.activeHint;
+      }
+
+      if (candidate.type !== this.activeHint.type && this.holdTimer <= 0) {
         this.activeHint = candidate;
         this.holdTimer = this.cfg.hintMinHoldSec;
       }
       return this.activeHint;
     }
 
-    // No new candidate: check hysteresis lower bounds before clearing active hint
-    if (this.activeHint) {
-      const withinClearHeading = Math.abs(state.boat.heading) <= this.cfg.hintClearHeadingRad;
-      const withinClearDrift = Math.abs(state.boat.y) <= this.cfg.hintClearDriftM;
-      if (this.holdTimer <= 0 && withinClearHeading && withinClearDrift) {
-        this.activeHint = null;
-      }
+    // No candidate above entry threshold: reset pending timer
+    this.pendingType = null;
+    this.pendingTimer = 0;
+
+    // Clear active hint only after holdTimer expires AND boat recovers inside exit threshold
+    if (this.activeHint && this.holdTimer <= 0 && !this._stillValidForActive(boat)) {
+      this.activeHint = null;
     }
 
     return this.activeHint;

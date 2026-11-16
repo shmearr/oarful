@@ -39,9 +39,28 @@ function idealRhythmInput(t) {
 }
 
 test('(a1) Ideal rhythm completes 500m at or slightly under 1:35 with good balance and low drift', () => {
+  let timeTo3 = null;
+  let timeTo5 = null;
+  let peakSpeed = 0;
+  let peakSpeedTime = 0;
+  let peakSpeedDist = 0;
+
   const result = runHeadlessRace({
     inputFn: idealRhythmInput,
-    maxTime: 130
+    maxTime: 130,
+    onStep: (_t, s) => {
+      if (timeTo3 === null && s.boat.speed >= 3.0) {
+        timeTo3 = s.raceTime;
+      }
+      if (timeTo5 === null && s.boat.speed >= 5.0) {
+        timeTo5 = s.raceTime;
+      }
+      if (s.boat.speed > peakSpeed) {
+        peakSpeed = s.boat.speed;
+        peakSpeedTime = s.raceTime;
+        peakSpeedDist = s.boat.distance;
+      }
+    }
   });
 
   const ok =
@@ -51,6 +70,11 @@ test('(a1) Ideal rhythm completes 500m at or slightly under 1:35 with good balan
     result.maxLateralDrift < 1.0 &&
     result.peakBalance < 0.2;
 
+  console.log(
+    `[LAUNCH BASELINE] t3ms=${timeTo3 !== null ? timeTo3.toFixed(2) + 's' : 'never'}` +
+    ` | t5ms=${timeTo5 !== null ? timeTo5.toFixed(2) + 's' : 'never'}` +
+    ` | peak=${peakSpeed.toFixed(2)}m/s @ t=${peakSpeedTime.toFixed(2)}s, d=${peakSpeedDist.toFixed(1)}m`
+  );
   logReport('(a1) Ideal rhythm (32 spm)', result, ok);
   assert.equal(result.finished, true, 'Boat should finish 500m');
   assert.equal(result.capsized, false, 'Boat should not capsize');
@@ -353,7 +377,7 @@ test('(j) Boundary penalty: one crossing gives +3s once, re-arms only after retu
 });
 
 test('(k) Steering feedback matches one-oar physics yaw and corrective oar reverses yaw', () => {
-  // 1. Near oar only (Q) -> turns negative heading (left)
+  // 1. Near oar only (Q) -> turns negative heading (top ↑)
   const nearOnly = runHeadlessRace({
     inputFn: (t) => {
       const base = idealRhythmInput(t);
@@ -361,13 +385,14 @@ test('(k) Steering feedback matches one-oar physics yaw and corrective oar rever
     },
     maxTime: 1.8
   });
-  assert.ok(nearOnly.finalHeading < -0.1, `Near oar only should turn negative (left), got ${nearOnly.finalHeading.toFixed(3)}`);
-  assert.equal(getHeadingStatus(nearOnly.finalHeading).label, 'Veering left');
+  assert.ok(nearOnly.finalHeading < -0.1, `Near oar only should turn negative (top), got ${nearOnly.finalHeading.toFixed(3)}`);
+  assert.equal(getHeadingStatus(nearOnly.finalHeading).label, 'Veering top ↑');
 
   const nearHint = evaluateSteeringHint(nearOnly.state.boat);
-  assert.equal(nearHint.correctiveOar, 'far', 'Veering left must recommend far oar (W/Z)');
+  assert.equal(nearHint.correctiveOar, 'far', 'Veering top must recommend far oar (W)');
+  assert.ok(nearHint.message.includes('W'), 'Hint must explicitly name key W');
 
-  // 2. Far oar only (W) -> turns positive heading (right)
+  // 2. Far oar only (W) -> turns positive heading (bottom ↓)
   const farOnly = runHeadlessRace({
     inputFn: (t) => {
       const base = idealRhythmInput(t);
@@ -375,19 +400,26 @@ test('(k) Steering feedback matches one-oar physics yaw and corrective oar rever
     },
     maxTime: 1.8
   });
-  assert.ok(farOnly.finalHeading > 0.1, `Far oar only should turn positive (right), got ${farOnly.finalHeading.toFixed(3)}`);
-  assert.equal(getHeadingStatus(farOnly.finalHeading).label, 'Veering right');
+  assert.ok(farOnly.finalHeading > 0.1, `Far oar only should turn positive (bottom), got ${farOnly.finalHeading.toFixed(3)}`);
+  assert.equal(getHeadingStatus(farOnly.finalHeading).label, 'Veering bottom ↓');
 
   const farHint = evaluateSteeringHint(farOnly.state.boat);
-  assert.equal(farHint.correctiveOar, 'near', 'Veering right must recommend near oar (Q/A)');
+  assert.equal(farHint.correctiveOar, 'near', 'Veering bottom must recommend near oar (Q)');
+  assert.ok(farHint.message.includes('Q'), 'Hint must explicitly name key Q');
 
-  // 3. Verify applying the recommended corrective oar reverses yaw
+  // 3. Verify Sideways! state (>= 45 deg)
+  assert.equal(getHeadingStatus(-0.85).label, 'Sideways!');
+  const sidewaysHint = evaluateSteeringHint({ heading: -0.85, y: 0, vy: 0 });
+  assert.equal(sidewaysHint.priority, 3);
+  assert.equal(sidewaysHint.correctiveOar, 'far');
+  assert.ok(sidewaysHint.message.startsWith('Sideways!'));
+
+  // 4. Verify applying the recommended corrective oar reverses yaw
   const correctedState = nearOnly.state;
   const headingBefore = correctedState.boat.heading;
   for (let i = 0; i < 120 * 3; i++) {
     const t = i * PHYSICS_CONFIG.fixedDt;
     const base = idealRhythmInput(t);
-    // Apply only the recommended corrective oar ('far' => w)
     stepSimulation(correctedState, { q: false, w: base.w, o: base.o, p: base.p }, PHYSICS_CONFIG.fixedDt, PHYSICS_CONFIG);
   }
   assert.ok(
@@ -395,7 +427,7 @@ test('(k) Steering feedback matches one-oar physics yaw and corrective oar rever
     `Recommended far oar must increase heading from ${headingBefore.toFixed(3)}, got ${correctedState.boat.heading.toFixed(3)}`
   );
 
-  // 4. Verify status, severity thresholds, and hysteresis
+  // 5. Verify status, severity thresholds, persistence, and hysteresis
   assert.equal(getHeadingStatus(0).label, 'Straight');
   assert.equal(getDriftSeverity(1.5), 'green');
   assert.equal(getDriftSeverity(4.0), 'amber');
@@ -403,13 +435,22 @@ test('(k) Steering feedback matches one-oar physics yaw and corrective oar rever
 
   const ctrl = new SteeringHintController(STEERING_CONFIG);
   const s = createInitialState(PHYSICS_CONFIG);
-  s.boat.heading = -0.05;
-  const h1 = ctrl.update(s, 0.1);
+  s.boat.heading = -0.12;
+  // Should not show immediately before hintPersistInSec (0.35s)
+  assert.equal(ctrl.update(s, 0.1), null);
+  // After persisting >= 0.35s, hint appears
+  const h1 = ctrl.update(s, 0.3);
   assert.equal(h1.correctiveOar, 'far');
-  // Returning just inside straight threshold while holdTimer > 0 should persist (no flicker)
+  // Cannot flip directly to opposite direction within 1.0s
+  s.boat.heading = 0.15;
+  const hNoFlip = ctrl.update(s, 0.2);
+  assert.equal(hNoFlip.correctiveOar, 'far');
+  // Returns to neutral only after holdTimer expires AND heading recovers inside exit threshold
   s.boat.heading = 0;
-  const h2 = ctrl.update(s, 0.1);
-  assert.equal(h2.correctiveOar, 'far');
+  const hHeld = ctrl.update(s, 0.2);
+  assert.equal(hHeld.correctiveOar, 'far');
+  const hCleared = ctrl.update(s, 0.8);
+  assert.equal(hCleared, null);
 
   console.log(`[REPORT] (k) Steering feedback | nearHdg=${nearOnly.finalHeading.toFixed(3)} (rec=${nearHint.correctiveOar}) | farHdg=${farOnly.finalHeading.toFixed(3)} (rec=${farHint.correctiveOar}) | pass=true`);
 });

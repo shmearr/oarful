@@ -103,9 +103,39 @@ body {
 .balance-track {
   position: relative;
   height: 10px;
-  background: linear-gradient(90deg, #e63946 0%, #2a9d8f 30%, #2a9d8f 70%, #e63946 100%);
+  background: linear-gradient(
+    90deg,
+    #e63946 0%,
+    #e63946 12.5%,
+    #ffd166 12.5%,
+    #ffd166 25%,
+    #2a9d8f 25%,
+    #2a9d8f 75%,
+    #ffd166 75%,
+    #ffd166 87.5%,
+    #e63946 87.5%,
+    #e63946 100%
+  );
   border-radius: 5px;
-  margin-top: 5px;
+  margin-top: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.balance-ends {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8px;
+  font-weight: 700;
+  color: #adb5bd;
+  margin-top: 2px;
+}
+
+.balance-val-amber {
+  color: #ffd166;
+}
+
+.balance-val-danger {
+  color: #ff595e;
 }
 
 .balance-center {
@@ -130,8 +160,12 @@ body {
   transform: translateX(-50%);
 }
 
-.balance-needle.danger {
+.balance-needle.amber {
   background: #ffd166;
+}
+
+.balance-needle.danger {
+  background: #ff595e;
 }
 
 #inset-panel {
@@ -182,9 +216,13 @@ body {
   color: #06d6a0;
 }
 
-.inset-status.status-left,
-.inset-status.status-right {
+.inset-status.status-top,
+.inset-status.status-bottom {
   color: #ffd166;
+}
+
+.inset-status.status-sideways {
+  color: #ff595e;
 }
 
 #inset-canvas {
@@ -225,6 +263,12 @@ body {
   pointer-events: none;
 }
 
+#steering-hint.hint-neutral {
+  background: rgba(11, 19, 43, 0.72);
+  border: 1px solid rgba(144, 224, 239, 0.25);
+  color: #90e0ef;
+}
+
 #steering-hint.hint-warn {
   background: rgba(11, 19, 43, 0.88);
   border: 1.5px solid #ffd166;
@@ -235,6 +279,12 @@ body {
   background: rgba(164, 22, 26, 0.92);
   border: 2px solid #ffd166;
   color: #ffffff;
+}
+
+#steering-hint.hint-sideways {
+  background: rgba(164, 22, 26, 0.96);
+  border: 2px solid #ffffff;
+  color: #ffd166;
 }
 
 #hud-bottom {

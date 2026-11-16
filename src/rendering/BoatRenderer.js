@@ -4,6 +4,7 @@
  */
 
 import { PHYSICS_CONFIG } from '../config/physics.js';
+import { STEERING_CONFIG } from '../config/steering.js';
 
 export class BoatRenderer {
   constructor(scene, projection) {
@@ -14,6 +15,17 @@ export class BoatRenderer {
     this.farOarGraphics = scene.add.graphics().setDepth(2.2);
     this.hullGraphics = scene.add.graphics().setDepth(2.5);
     this.nearOarGraphics = scene.add.graphics().setDepth(4.0);
+
+    const labelStyle = {
+      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+      fontSize: '13px',
+      fontStyle: 'bold',
+      color: '#ffffff',
+      backgroundColor: '#0b132bcc',
+      padding: { x: 4, y: 1 }
+    };
+    this.farOarLabel = scene.add.text(0, 0, 'W', labelStyle).setOrigin(0.5, 0.5).setDepth(4.5);
+    this.nearOarLabel = scene.add.text(0, 0, 'Q', labelStyle).setOrigin(0.5, 0.5).setDepth(4.5);
   }
 
   _drawOar(g, shadowG, boat, roll, oar, sideSign) {
@@ -116,6 +128,13 @@ export class BoatRenderer {
     g.fillPath();
     g.strokePath();
 
+    // Position Q/W oar label along the shaft away from rower & blade
+    const labelT = 0.44;
+    const lx = pPivot.x + (pBlade.x - pPivot.x) * labelT + nx * (isNear ? 12 : -12);
+    const ly = pPivot.y + (pBlade.y - pPivot.y) * labelT + ny * (isNear ? 12 : -12);
+    const labelObj = isNear ? this.nearOarLabel : this.farOarLabel;
+    labelObj.setPosition(lx, ly);
+
     return { handleScreen: pHandle, handleWorld: handleW };
   }
 
@@ -181,6 +200,31 @@ export class BoatRenderer {
     hg.lineTo(cAftR.x, cAftR.y);
     hg.closePath();
     hg.fillPath();
+
+    // Visible tilt cue along the tipping hull edge (driven by balance.roll / capsizeAngle)
+    const rollRatio = Math.min(1, Math.abs(roll) / PHYSICS_CONFIG.capsizeAngle);
+    if (rollRatio > 0.08 && !state.balance.capsized) {
+      const tipSide = roll >= 0 ? 1 : -1; // +1 = near/bottom edge, -1 = far/top edge
+      const pEdgeAft = this.proj.projectBoatPoint(boat, roll, -2.0, tipSide * 0.21, 0.16);
+      const pEdgeFwd = this.proj.projectBoatPoint(boat, roll, 2.0, tipSide * 0.21, 0.16);
+      let edgeColor = 0x90e0ef;
+      let edgeAlpha = 0.25 + rollRatio * 0.4;
+      let edgeWidth = 2.5;
+      if (rollRatio >= STEERING_CONFIG.balanceDangerRatio) {
+        edgeColor = 0xff595e;
+        edgeAlpha = 0.92;
+        edgeWidth = 4.5;
+      } else if (rollRatio >= STEERING_CONFIG.balanceAmberRatio) {
+        edgeColor = 0xffd166;
+        edgeAlpha = 0.85;
+        edgeWidth = 3.5;
+      }
+      hg.lineStyle(edgeWidth, edgeColor, edgeAlpha);
+      hg.beginPath();
+      hg.moveTo(pEdgeAft.x, pEdgeAft.y);
+      hg.lineTo(pEdgeFwd.x, pEdgeFwd.y);
+      hg.strokePath();
+    }
 
     // Bow ball
     hg.fillStyle(0xffd166, 1);

@@ -153,9 +153,11 @@ export function stepSimulation(state, input, dt = PHYSICS_CONFIG.fixedDt, params
   );
   state.telemetry.totalPropulsion = nearForce + farForce;
 
-  // 4. Hull 2D dynamics (including crab yaw torque)
+  // 4. Hull 2D dynamics (including crab yaw torque & submerged-blade yaw damping)
   const extraYawTorque = (state.oars.near.crabYawTorque || 0) + (state.oars.far.crabYawTorque || 0);
-  stepHull(state.boat, nearForce, farForce, extraYawTorque, dt, params);
+  const nearImmersion = state.oars.near.engaged ? clamp(state.oars.near.depth / params.bladeSubmergedDepth, 0, 1.15) : 0;
+  const farImmersion = state.oars.far.engaged ? clamp(state.oars.far.depth / params.bladeSubmergedDepth, 0, 1.15) : 0;
+  stepHull(state.boat, nearForce, farForce, extraYawTorque, nearImmersion + farImmersion, dt, params);
 
   // 5. Roll balance & capsize
   stepBalance(

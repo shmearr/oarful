@@ -19,7 +19,7 @@ export function createBoatState(overrides = {}) {
   };
 }
 
-export function stepHull(boat, nearForce, farForce, extraYawTorque, dt, params) {
+export function stepHull(boat, nearForce, farForce, extraYawTorque, totalBladeImmersion, dt, params) {
   const cosH = Math.cos(boat.heading);
   const sinH = Math.sin(boat.heading);
   // Forward unit vector: (cosH, sinH); Starboard (+y) unit vector: (-sinH, cosH)
@@ -51,7 +51,8 @@ export function stepHull(boat, nearForce, farForce, extraYawTorque, dt, params) 
 
   // Yaw torque: far (+starboard turn) minus near (-port turn) + crab yaw torque
   const yawTorque = (farForce - nearForce) * params.riggerHalfSpan + extraYawTorque;
-  const yawDrag = -(params.yawDragQuad * boat.yawRate * Math.abs(boat.yawRate) + params.yawDragLin * boat.yawRate);
+  const submergedYawDamp = params.bladeYawDamping * totalBladeImmersion * boat.yawRate;
+  const yawDrag = -(params.yawDragQuad * boat.yawRate * Math.abs(boat.yawRate) + params.yawDragLin * boat.yawRate) - submergedYawDamp;
   const yawAccel = (yawTorque + yawDrag) / params.yawInertia;
 
   boat.yawRate += yawAccel * dt;
