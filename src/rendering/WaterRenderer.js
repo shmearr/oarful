@@ -1,177 +1,286 @@
 /**
- * Renders scrolling water, distance markers, start/finish lines, and splash particles.
+ * Angled overhead water, course, buoy, velocity-wake, ripple, and splash renderer.
+ * Uses CameraProjection so all world features align with the 3/4 overhead camera.
  */
 
+import { CAMERA_CONFIG } from '../config/camera.js';
+import { PHYSICS_CONFIG } from '../config/physics.js';
+
 export class WaterRenderer {
-  constructor(scene, { width, height, waterlineY, pixelsPerMetre }) {
+  constructor(scene, projection) {
     this.scene = scene;
-    this.width = width;
-    this.height = height;
-    this.waterlineY = waterlineY;
-    this.ppm = pixelsPerMetre;
+    this.proj = projection;
 
     this.bgGraphics = scene.add.graphics().setDepth(0);
-    this.courseGraphics = scene.add.graphics().setDepth(0.5);
-    this.waterOverlay = scene.add.graphics().setDepth(5);
+    this.courseGraphics = scene.add.graphics().setDepth(1);
+    this.wakeGraphics = scene.add.graphics().setDepth(1.5);
     this.particleGraphics = scene.add.graphics().setDepth(6);
 
     this.markerLabels = [];
     for (let m = 0; m <= 500; m += 50) {
-      const label = scene.add.text(0, waterlineY - 62, m === 0 ? 'START' : m === 500 ? 'FINISH 500m' : `${m}m`, {
+      const label = scene.add.text(0, 0, m === 0 ? 'START' : m === 500 ? 'FINISH 500m' : `${m}m`, {
         fontFamily: 'monospace',
-        fontSize: '13px',
+        fontSize: '12px',
         fontStyle: 'bold',
-        color: m === 500 ? '#ffd166' : '#e2f1ff',
-        backgroundColor: '#0b2545aa',
+        color: m === 500 ? '#ffd166' : '#d8f3dc',
+        backgroundColor: '#071e3dcc',
         padding: { x: 5, y: 2 }
-      }).setOrigin(0.5, 1).setDepth(0.6);
+      }).setOrigin(0.5, 1).setDepth(1.2);
       this.markerLabels.push({ metre: m, text: label });
     }
 
     this.splashes = [];
+    this.wakePoints = [];
+    this.wakeTimer = 0;
     this.prevNearEngaged = false;
     this.prevFarEngaged = false;
     this.prevNearCrab = false;
     this.prevFarCrab = false;
 
-    this._drawStaticBackdrop();
+    this._drawWaterBase();
   }
 
-  _drawStaticBackdrop() {
+  _drawWaterBase() {
     const g = this.bgGraphics;
     g.clear();
-    // Sky
-    g.fillStyle(0x8ecae6, 1);
-    g.fillRect(0, 0, this.width, this.waterlineY - 35);
-    // Far bank
-    g.fillStyle(0x2d6a4f, 1);
-    g.fillRect(0, this.waterlineY - 45, this.width, 18);
-    // Distant shore strip
-    g.fillStyle(0x40916c, 1);
-    g.fillRect(0, this.waterlineY - 27, this.width, 27);
-    // Water body
-    g.fillStyle(0x124e78, 1);
-    g.fillRect(0, this.waterlineY, this.width, this.height - this.waterlineY);
-    // Water surface highlight
-    g.fillStyle(0x219ebc, 0.45);
-    g.fillRect(0, this.waterlineY, this.width, 6);
+    g.fillGradientStyle(0x0b3954, 0x0b3954, 0x082a40, 0x082a40, 1);
+    g.fillRect(0, 0, this.proj.width, this.proj.height);
   }
 
-  spawnSplash(screenX, screenY, count, intensity = 1) {
+  reset() {
+    this.splashes = [];
+    this.wakePoints = [];
+    this.wakeTimer = 0;
+    this.prevNearEngaged = false;
+    this.prevFarEngaged = false;
+    this.prevNearCrab = false;
+    this.prevFarCrab = false;
+  }
+
+  spawnSplash(worldX, worldY, count, intensity = 1, color = 0xe0fbfc) {
     for (let i = 0; i < count; i++) {
-      const angle = -Math.PI * (0.2 + Math.random() * 0.6);
-      const speed = (45 + Math.random() * 95) * intensity;
+      const angle = Math.random() * Math.PI * 2;
+      const speed = (0.6 + Math.random() * 1.9) * intensity;
       this.splashes.push({
-        x: screenX + (Math.random() - 0.5) * 14,
-        y: screenY,
+        wx: worldX + (Math.random() - 0.5) * 0.25,
+        wy: worldY + (Math.random() - 0.5) * 0.25,
+        wz: 0.05,
         vx: Math.cos(angle) * speed,
         vy: Math.sin(angle) * speed,
-        life: 0.35 + Math.random() * 0.25,
-        maxLife: 0.6,
-        radius: 2 + Math.random() * 3
+        vz: (1.2 + Math.random() * 2.2) * intensity,
+        life: 0.35 + Math.random() * 0.28,
+        maxLife: 0.63,
+        radius: 2 + Math.random() * 3,
+        color
       });
     }
   }
 
-  update(state, boatScreenX, dt) {
-    const boatX = state.boat.x;
+  _getBladeWorldPos(boat, roll, oar, sideSign) {
+    const localX = -Math.sin(oar.angle) * PHYSICS_CONFIG.oarOutboard;
+    const localY = sideSign * (PHYSICS_CONFIG.riggerHalfSpan + Math.cos(oar.angle) * PHYSICS_CONFIG.oarOutboard);
+    return this.proj.boatToWorld(boat, roll, localX, localY, 0);
+  }
 
-    // 1. Course markers & scrolling wave ticks
+  update(state, dt) {
+    const boat = state.boat;
+    const roll = state.balance.roll;
     const cg = this.courseGraphics;
     cg.clear();
 
-    // Distant buoy posts every 25m
-    const startM = Math.floor((boatX - 25) / 25) * 25;
-    const endM = Math.ceil((boatX + 45) / 25) * 25;
-    for (let m = Math.max(0, startM); m <= Math.min(500, endM); m += 25) {
-      const sx = boatScreenX + (m - boatX) * this.ppm;
-      if (sx < -40 || sx > this.width + 40) continue;
+    // Visible world bounds around camera
+    const minWX = this.proj.camX - 18;
+    const maxWX = this.proj.camX + 24;
+    const minWY = this.proj.camY - 14;
+    const maxWY = this.proj.camY + 14;
 
-      const isMajor = m % 50 === 0;
-      cg.lineStyle(isMajor ? 2 : 1, isMajor ? 0xffffff : 0x90e0ef, isMajor ? 0.65 : 0.35);
-      cg.beginPath();
-      cg.moveTo(sx, this.waterlineY - (isMajor ? 58 : 34));
-      cg.lineTo(sx, this.waterlineY);
-      cg.strokePath();
-
-      if (m === 0 || m === 500) {
-        cg.fillStyle(m === 500 ? 0xffd166 : 0x06d6a0, 0.9);
-        cg.fillCircle(sx, this.waterlineY - 2, 6);
+    // 1. Subtle procedural water wavelets locked to world coordinates
+    const step = CAMERA_CONFIG.waterGridSpacingM;
+    const startGX = Math.floor(minWX / step) * step;
+    const startGY = Math.floor(minWY / step) * step;
+    cg.lineStyle(1.5, 0x4ea8de, 0.16);
+    for (let gx = startGX; gx <= maxWX; gx += step) {
+      for (let gy = startGY; gy <= maxWY; gy += step) {
+        const stagger = (Math.round(gy / step) % 2) * (step * 0.5);
+        const p1 = this.proj.project(gx + stagger, gy, 0);
+        const p2 = this.proj.project(gx + stagger + 1.1, gy, 0);
+        cg.beginPath();
+        cg.moveTo(p1.x, p1.y);
+        cg.lineTo(p2.x, p2.y);
+        cg.strokePath();
       }
     }
 
+    // 2. Course lane lines (±6m buoys) & centreline
+    const halfW = PHYSICS_CONFIG.laneHalfWidth;
+    const drawCourseLine = (yVal, color, alpha, widthPx) => {
+      const a = this.proj.project(Math.max(-10, minWX), yVal, 0);
+      const b = this.proj.project(Math.min(520, maxWX), yVal, 0);
+      cg.lineStyle(widthPx, color, alpha);
+      cg.beginPath();
+      cg.moveTo(a.x, a.y);
+      cg.lineTo(b.x, b.y);
+      cg.strokePath();
+    };
+
+    drawCourseLine(0, 0x90e0ef, 0.22, 1.5);
+    drawCourseLine(-halfW, 0xffd166, 0.45, 2);
+    drawCourseLine(halfW, 0xffd166, 0.45, 2);
+
+    // 3. 3D-projected floating buoys along ±6m lines
+    const bStep = CAMERA_CONFIG.buoySpacingM;
+    const startBX = Math.max(0, Math.floor(minWX / bStep) * bStep);
+    const endBX = Math.min(500, Math.ceil(maxWX / bStep) * bStep);
+    for (let bx = startBX; bx <= endBX; bx += bStep) {
+      for (const by of [-halfW, halfW]) {
+        const shadow = this.proj.project(bx, by, 0);
+        const top = this.proj.project(bx, by, 0.14);
+        cg.fillStyle(0x031926, 0.45);
+        cg.fillEllipse(shadow.x, shadow.y + 2, 11, 7);
+        cg.fillStyle(bx === 0 ? 0x06d6a0 : bx === 500 ? 0xff595e : 0xff9f1c, 1);
+        cg.fillCircle(top.x, top.y, 5);
+        cg.fillStyle(0xffffff, 0.55);
+        cg.fillCircle(top.x - 1.5, top.y - 1.5, 1.8);
+      }
+    }
+
+    // 4. 50m distance lines & start/finish markers
     for (const item of this.markerLabels) {
-      const sx = boatScreenX + (item.metre - boatX) * this.ppm;
-      if (sx >= -60 && sx <= this.width + 60) {
+      const m = item.metre;
+      if (m >= minWX - 2 && m <= maxWX + 2) {
+        const pTop = this.proj.project(m, -halfW, 0);
+        const pBot = this.proj.project(m, halfW, 0);
+        cg.lineStyle(m === 0 || m === 500 ? 3 : 1.5, m === 500 ? 0xffd166 : 0xffffff, m === 0 || m === 500 ? 0.65 : 0.25);
+        cg.beginPath();
+        cg.moveTo(pTop.x, pTop.y);
+        cg.lineTo(pBot.x, pBot.y);
+        cg.strokePath();
+
         item.text.setVisible(true);
-        item.text.setX(sx);
+        item.text.setPosition(pTop.x, pTop.y - 8);
       } else {
         item.text.setVisible(false);
       }
     }
 
-    // 2. Scrolling water ripples
-    const wg = this.waterOverlay;
-    wg.clear();
-    wg.lineStyle(2, 0x90e0ef, 0.22);
-    const rippleSpacing = 70;
-    const offset = ((boatX * this.ppm) % rippleSpacing + rippleSpacing) % rippleSpacing;
-    for (let rx = -offset; rx < this.width + rippleSpacing; rx += rippleSpacing) {
-      wg.beginPath();
-      wg.moveTo(rx, this.waterlineY + 18);
-      wg.lineTo(rx + 28, this.waterlineY + 18);
-      wg.strokePath();
+    // 5. Velocity-aligned stern wake & hull ripples
+    this.wakeTimer += dt;
+    if (this.wakeTimer >= CAMERA_CONFIG.wakeSampleIntervalSec && boat.speed > 0.25) {
+      this.wakeTimer = 0;
+      const stern = this.proj.boatToWorld(boat, 0, -PHYSICS_CONFIG.sternOffset, 0, 0);
+      this.wakePoints.push({
+        wx: stern.x,
+        wy: stern.y,
+        speed: boat.speed,
+        age: 0
+      });
+      if (this.wakePoints.length > CAMERA_CONFIG.wakeMaxPoints) {
+        this.wakePoints.shift();
+      }
+    }
 
+    const wg = this.wakeGraphics;
+    wg.clear();
+
+    for (let i = this.wakePoints.length - 1; i >= 0; i--) {
+      const wp = this.wakePoints[i];
+      wp.age += dt;
+      if (wp.age > 2.2) {
+        this.wakePoints.splice(i, 1);
+      }
+    }
+
+    for (let i = 1; i < this.wakePoints.length; i++) {
+      const a = this.wakePoints[i - 1];
+      const b = this.wakePoints[i];
+      const lifeRatio = Math.max(0, 1 - b.age / 2.2);
+      const spread = b.age * 0.45;
+      const pA1 = this.proj.project(a.wx, a.wy - spread * 0.5, 0);
+      const pB1 = this.proj.project(b.wx, b.wy - spread, 0);
+      const pA2 = this.proj.project(a.wx, a.wy + spread * 0.5, 0);
+      const pB2 = this.proj.project(b.wx, b.wy + spread, 0);
+
+      wg.lineStyle(2, 0xcaf0f8, lifeRatio * 0.35);
       wg.beginPath();
-      wg.moveTo(rx + 35, this.waterlineY + 44);
-      wg.lineTo(rx + 58, this.waterlineY + 44);
+      wg.moveTo(pA1.x, pA1.y);
+      wg.lineTo(pB1.x, pB1.y);
+      wg.moveTo(pA2.x, pA2.y);
+      wg.lineTo(pB2.x, pB2.y);
       wg.strokePath();
     }
 
-    // 3. Blade entry/exit splashes
+    // Bow wave V-ripples when moving
+    if (boat.speed > 0.4) {
+      const bow = this.proj.boatToWorld(boat, 0, PHYSICS_CONFIG.bowOffset, 0, 0);
+      const bowLeft = this.proj.boatToWorld(boat, 0, PHYSICS_CONFIG.bowOffset - 1.6, -0.7, 0);
+      const bowRight = this.proj.boatToWorld(boat, 0, PHYSICS_CONFIG.bowOffset - 1.6, 0.7, 0);
+      const pb = this.proj.project(bow.x, bow.y, 0);
+      const pl = this.proj.project(bowLeft.x, bowLeft.y, 0);
+      const pr = this.proj.project(bowRight.x, bowRight.y, 0);
+
+      const alpha = Math.min(0.65, boat.speed / 6.0);
+      wg.lineStyle(2, 0xe0fbfc, alpha);
+      wg.beginPath();
+      wg.moveTo(pl.x, pl.y);
+      wg.lineTo(pb.x, pb.y);
+      wg.lineTo(pr.x, pr.y);
+      wg.strokePath();
+    }
+
+    // 6. Blade entry splashes, drive disturbance, and crab splashes
     const near = state.oars.near;
     const far = state.oars.far;
+    const nearBladeW = this._getBladeWorldPos(boat, roll, near, 1);
+    const farBladeW = this._getBladeWorldPos(boat, roll, far, -1);
+
     if (near.engaged && !this.prevNearEngaged) {
-      const bladeX = boatScreenX + Math.sin(near.angle) * -110;
-      this.spawnSplash(bladeX, this.waterlineY + 2, 8, 0.9);
+      this.spawnSplash(nearBladeW.x, nearBladeW.y, 9, 0.9);
     }
     if (far.engaged && !this.prevFarEngaged) {
-      const bladeX = boatScreenX + Math.sin(far.angle) * -110;
-      this.spawnSplash(bladeX, this.waterlineY - 4, 7, 0.8);
+      this.spawnSplash(farBladeW.x, farBladeW.y, 9, 0.9);
     }
     this.prevNearEngaged = near.engaged;
     this.prevFarEngaged = far.engaged;
 
-    // Dramatic crab splash bursts
+    // Drive water disturbance rings
+    for (const [oar, bw] of [[near, nearBladeW], [far, farBladeW]]) {
+      if (oar.engaged && Math.abs(oar.angularVelocity) > 0.6) {
+        const p = this.proj.project(bw.x, bw.y, 0);
+        wg.lineStyle(1.8, 0xcaf0f8, 0.45);
+        wg.strokeEllipse(p.x, p.y, 18, 12);
+      }
+    }
+
+    // Dramatic crab splashes
     const nearCrab = near.crabSeverity > 0.25;
     const farCrab = far.crabSeverity > 0.25;
     if (nearCrab && !this.prevNearCrab) {
-      const bladeX = boatScreenX + -Math.sin(near.angle) * 98;
-      this.spawnSplash(bladeX, this.waterlineY + 2, 26, 1.85);
+      this.spawnSplash(nearBladeW.x, nearBladeW.y, 26, 1.8, 0xffffff);
     }
     if (farCrab && !this.prevFarCrab) {
-      const bladeX = boatScreenX + -Math.sin(far.angle) * 98;
-      this.spawnSplash(bladeX, this.waterlineY - 4, 24, 1.75);
+      this.spawnSplash(farBladeW.x, farBladeW.y, 26, 1.8, 0xffffff);
     }
     this.prevNearCrab = nearCrab;
     this.prevFarCrab = farCrab;
 
-    // Update & draw splash particles
+    // Update & draw 3D splash droplets
     const pg = this.particleGraphics;
     pg.clear();
     for (let i = this.splashes.length - 1; i >= 0; i--) {
-      const p = this.splashes[i];
-      p.life -= dt;
-      if (p.life <= 0) {
+      const sp = this.splashes[i];
+      sp.life -= dt;
+      if (sp.life <= 0) {
         this.splashes.splice(i, 1);
         continue;
       }
-      p.vy += 320 * dt;
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      const alpha = Math.max(0, p.life / p.maxLife);
-      pg.fillStyle(0xe0fbfc, alpha);
-      pg.fillCircle(p.x, p.y, p.radius);
+      sp.vz -= 7.5 * dt;
+      sp.wx += sp.vx * dt;
+      sp.wy += sp.vy * dt;
+      sp.wz = Math.max(0, sp.wz + sp.vz * dt);
+      const p = this.proj.project(sp.wx, sp.wy, sp.wz);
+      const alpha = Math.max(0, sp.life / sp.maxLife);
+      pg.fillStyle(sp.color, alpha);
+      pg.fillCircle(p.x, p.y, sp.radius);
     }
   }
 }

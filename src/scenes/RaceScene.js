@@ -5,8 +5,10 @@
 
 import Phaser from 'phaser';
 import { PHYSICS_CONFIG } from '../config/physics.js';
+import { CAMERA_CONFIG } from '../config/camera.js';
 import { cloneState, createInitialState, stepSimulation } from '../physics/simulation.js';
 import { InputManager } from '../controls/inputManager.js';
+import { CameraProjection } from '../rendering/CameraProjection.js';
 import { WaterRenderer } from '../rendering/WaterRenderer.js';
 import { BoatRenderer } from '../rendering/BoatRenderer.js';
 import { RowerRenderer } from '../rendering/RowerRenderer.js';
@@ -64,24 +66,13 @@ export class RaceScene extends Phaser.Scene {
 
     const width = this.scale.width;
     const height = this.scale.height;
-    this.boatScreenX = Math.round(width * 0.42);
-    const waterlineY = Math.round(height * 0.62);
-    const pixelsPerMetre = 30;
 
-    this.waterRenderer = new WaterRenderer(this, {
-      width,
-      height,
-      waterlineY,
-      pixelsPerMetre
-    });
-    this.boatRenderer = new BoatRenderer(this, {
-      waterlineY,
-      pixelsPerMetre
-    });
-    this.rowerRenderer = new RowerRenderer(this, {
-      waterlineY,
-      pixelsPerMetre
-    });
+    this.projection = new CameraProjection(width, height, CAMERA_CONFIG);
+    this.projection.reset(this.state.boat);
+
+    this.waterRenderer = new WaterRenderer(this, this.projection);
+    this.boatRenderer = new BoatRenderer(this, this.projection);
+    this.rowerRenderer = new RowerRenderer(this, this.projection);
 
     this.hud = new HudOverlay();
     this.insetMap = new InsetMap(document.getElementById('inset-canvas'));
@@ -100,7 +91,8 @@ export class RaceScene extends Phaser.Scene {
     this.state = createInitialState(this.params);
     this.prevState = cloneState(this.state);
     this.accumulator = 0;
-    this.waterRenderer.splashes = [];
+    this.projection.reset(this.state.boat);
+    this.waterRenderer.reset();
     this.hud.reset();
   }
 
@@ -126,9 +118,10 @@ export class RaceScene extends Phaser.Scene {
     const alpha = this.accumulator / fixedDt;
     const renderState = interpolateState(this.prevState, this.state, alpha);
 
-    this.waterRenderer.update(renderState, this.boatScreenX, frameDt);
-    const { nearHandle } = this.boatRenderer.update(renderState, this.boatScreenX);
-    this.rowerRenderer.update(renderState, this.boatScreenX, nearHandle);
+    this.projection.update(renderState.boat, frameDt);
+    this.waterRenderer.update(renderState, frameDt);
+    const handles = this.boatRenderer.update(renderState);
+    this.rowerRenderer.update(renderState, handles);
 
     this.hud.update(this.state, frameDt);
     this.insetMap.update(this.state);
