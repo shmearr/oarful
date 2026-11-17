@@ -165,17 +165,17 @@ export class BoatRenderer {
     // 2. Far oar (-y port side)
     const farHandle = this._drawOar(this.farOarGraphics, this.shadowGraphics, boat, roll, state.oars.far, -1);
 
-    // 3. Racing shell hull (3D-projected deck, gunwales, cockpit, bow ball, riggers)
+    // 3. Racing shell hull (3D-projected deck, crisp navy gunwale rails, recessed cockpit, slide tracks, bow ball, riggers)
     const hg = this.hullGraphics;
     const pStern = this.proj.projectBoatPoint(boat, roll, -PHYSICS_CONFIG.sternOffset, 0, 0.14);
     const pBow = this.proj.projectBoatPoint(boat, roll, PHYSICS_CONFIG.bowOffset, 0, 0.14);
-    const pAftL = this.proj.projectBoatPoint(boat, roll, -1.6, -0.20, 0.16);
-    const pAftR = this.proj.projectBoatPoint(boat, roll, -1.6, 0.20, 0.16);
-    const pFwdL = this.proj.projectBoatPoint(boat, roll, 1.6, -0.20, 0.16);
-    const pFwdR = this.proj.projectBoatPoint(boat, roll, 1.6, 0.20, 0.16);
+    const pAftL = this.proj.projectBoatPoint(boat, roll, -1.6, -0.22, 0.16);
+    const pAftR = this.proj.projectBoatPoint(boat, roll, -1.6, 0.22, 0.16);
+    const pFwdL = this.proj.projectBoatPoint(boat, roll, 1.6, -0.22, 0.16);
+    const pFwdR = this.proj.projectBoatPoint(boat, roll, 1.6, 0.22, 0.16);
 
     hg.fillStyle(state.balance.capsized ? 0xe63946 : 0xf8f9fa, 1);
-    hg.lineStyle(2, 0x1d3557, 1);
+    hg.lineStyle(3, 0x16324f, 1); // Crisp dark navy outer gunwale rails
     hg.beginPath();
     hg.moveTo(pStern.x, pStern.y);
     hg.lineTo(pAftL.x, pAftL.y);
@@ -187,12 +187,13 @@ export class BoatRenderer {
     hg.fillPath();
     hg.strokePath();
 
-    // Cockpit opening
-    const cAftL = this.proj.projectBoatPoint(boat, roll, -0.95, -0.13, 0.17);
-    const cAftR = this.proj.projectBoatPoint(boat, roll, -0.95, 0.13, 0.17);
-    const cFwdL = this.proj.projectBoatPoint(boat, roll, 0.85, -0.13, 0.17);
-    const cFwdR = this.proj.projectBoatPoint(boat, roll, 0.85, 0.13, 0.17);
-    hg.fillStyle(0x2b2d42, 0.9);
+    // Cockpit recess with navy rim
+    const cAftL = this.proj.projectBoatPoint(boat, roll, -0.95, -0.15, 0.17);
+    const cAftR = this.proj.projectBoatPoint(boat, roll, -0.95, 0.15, 0.17);
+    const cFwdL = this.proj.projectBoatPoint(boat, roll, 0.85, -0.15, 0.17);
+    const cFwdR = this.proj.projectBoatPoint(boat, roll, 0.85, 0.15, 0.17);
+    hg.fillStyle(0x132238, 0.96);
+    hg.lineStyle(2, 0x1d4e89, 0.95);
     hg.beginPath();
     hg.moveTo(cAftL.x, cAftL.y);
     hg.lineTo(cFwdL.x, cFwdL.y);
@@ -200,6 +201,27 @@ export class BoatRenderer {
     hg.lineTo(cAftR.x, cAftR.y);
     hg.closePath();
     hg.fillPath();
+    hg.strokePath();
+
+    // Two parallel silver seat slide tracks inside cockpit
+    hg.lineStyle(2, 0xcbd5e1, 0.9);
+    for (const trackY of [-0.065, 0.065]) {
+      const tAft = this.proj.projectBoatPoint(boat, roll, -0.45, trackY, 0.17);
+      const tFwd = this.proj.projectBoatPoint(boat, roll, 0.45, trackY, 0.17);
+      hg.beginPath();
+      hg.moveTo(tAft.x, tAft.y);
+      hg.lineTo(tFwd.x, tFwd.y);
+      hg.strokePath();
+    }
+
+    // Stern footplate board
+    const fpL = this.proj.projectBoatPoint(boat, roll, -0.82, -0.11, 0.17);
+    const fpR = this.proj.projectBoatPoint(boat, roll, -0.82, 0.11, 0.17);
+    hg.lineStyle(3.5, 0x64748b, 1);
+    hg.beginPath();
+    hg.moveTo(fpL.x, fpL.y);
+    hg.lineTo(fpR.x, fpR.y);
+    hg.strokePath();
 
     // Visible tilt cue along the tipping hull edge (driven by balance.roll / capsizeAngle)
     const rollRatio = Math.min(1, Math.abs(roll) / PHYSICS_CONFIG.capsizeAngle);

@@ -26,7 +26,7 @@ export class WaterRenderer {
         color: '#d8f3dc',
         backgroundColor: '#071e3dcc',
         padding: { x: 5, y: 2 }
-      }).setOrigin(0.5, 1).setDepth(1.2);
+      }).setOrigin(0.5, 0).setDepth(1.2);
       this.markerLabels.push({ metre: m, text: label });
     }
     this.setCourseLength(this.courseLength);
@@ -170,7 +170,7 @@ export class WaterRenderer {
         cg.strokePath();
 
         item.text.setVisible(true);
-        item.text.setPosition(pTop.x, pTop.y - 8);
+        item.text.setPosition(pTop.x, pTop.y + 8);
       } else {
         item.text.setVisible(false);
       }
