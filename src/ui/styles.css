@@ -502,17 +502,19 @@ kbd {
 .primary-btn {
   background: #ffd166;
   color: #0b132b;
-  border: none;
+  border: 1.5px solid #ffd166;
   border-radius: 8px;
-  padding: 10px 22px;
-  font-size: 14px;
+  padding: 10px 20px;
+  font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.04em;
+  line-height: 1.2;
   cursor: pointer;
 }
 
 .primary-btn:hover {
   background: #ffe08a;
+  border-color: #ffe08a;
 }
 
 .mode-toggle {
@@ -547,19 +549,47 @@ kbd {
 }
 
 .secondary-btn {
-  background: rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.08);
   color: #e0fbfc;
-  border: 1px solid rgba(144, 224, 239, 0.35);
+  border: 1.5px solid rgba(144, 224, 239, 0.35);
   border-radius: 8px;
-  padding: 10px 16px;
+  padding: 10px 18px;
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
   cursor: pointer;
 }
 
 .secondary-btn:hover {
   border-color: #ffd166;
   color: #ffd166;
+}
+
+.share-btn {
+  background: rgba(6, 214, 160, 0.14);
+  color: #06d6a0;
+  border: 1.5px solid rgba(6, 214, 160, 0.75);
+  border-radius: 8px;
+  padding: 10px 18px;
+  min-width: 146px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.share-btn:hover {
+  background: rgba(6, 214, 160, 0.24);
+  border-color: #34e8b8;
+}
+
+.share-btn.copied {
+  background: #06d6a0;
+  color: #0b132b;
+  border-color: #06d6a0;
 }
 
 .results-title {
@@ -589,16 +619,31 @@ kbd {
 .res-row {
   display: flex;
   justify-content: space-between;
+  align-items: baseline;
   font-size: 13px;
   color: #cde6f5;
 }
 
+.res-row strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.res-row.muted strong {
+  color: rgba(205, 230, 245, 0.6);
+  font-weight: 600;
+}
+
 .res-row.highlight {
   border-top: 1px solid rgba(144, 224, 239, 0.25);
-  padding-top: 6px;
+  padding-top: 8px;
   margin-top: 2px;
   color: #ffd166;
   font-size: 15px;
+}
+
+.res-row.highlight strong {
+  font-size: 18px;
+  font-weight: 900;
 }
 
 .results-pb {
@@ -606,11 +651,18 @@ kbd {
   font-size: 12px;
   font-weight: 700;
   color: #90e0ef;
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 
 .results-pb.new-best {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(6, 214, 160, 0.14);
+  border: 1px solid rgba(6, 214, 160, 0.45);
   color: #06d6a0;
+  border-radius: 999px;
+  padding: 5px 14px;
 }
 
 #debug-overlay {

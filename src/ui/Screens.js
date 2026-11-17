@@ -11,6 +11,12 @@ export function formatTime(seconds) {
   return `${mins}:${secs.toFixed(2).padStart(5, '0')}`;
 }
 
+export function buildShareMessage(courseLength, penalisedTime, penaltyCount, url) {
+  const timeStr = formatTime(penalisedTime);
+  const penNote = penaltyCount > 0 ? ` (incl. +${penaltyCount * 3}s penalty)` : '';
+  return `🚣 Survived ${courseLength}m in ${timeStr}${penNote} on Oarful without going in circles!\nThink you can beat me? 🏅 Try it here: ${url}`;
+}
+
 export class Screens {
   constructor({ onStart, onRestart, onOpenHelp, onCloseHelp, onSelectDistance }) {
     this.onStart = onStart;
@@ -37,8 +43,11 @@ export class Screens {
     this.resultsTitleEl = document.getElementById('results-title');
     this.resultsBodyEl = document.getElementById('results-body');
     this.resultsPbEl = document.getElementById('results-pb');
+    this.shareBtn = document.getElementById('share-btn');
     this.restartBtn = document.getElementById('restart-btn');
     this.resultsHelpBtn = document.getElementById('results-help-btn');
+    this.lastShareMessage = '';
+    this.shareResetTimer = null;
 
     this.mode200Btn.addEventListener('click', () => {
       this.mode200Btn.blur();
@@ -74,7 +83,52 @@ export class Screens {
       if (this.onOpenHelp) this.onOpenHelp();
     });
 
+    if (this.shareBtn) {
+      this.shareBtn.addEventListener('click', () => {
+        this.shareBtn.blur();
+        this._copyShareMessage();
+      });
+    }
+
     this.setDistance(200);
+  }
+
+  async _copyShareMessage() {
+    if (!this.lastShareMessage || !this.shareBtn) return;
+    let copied = false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(this.lastShareMessage);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+
+    if (!copied) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = this.lastShareMessage;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        copied = document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch {
+        copied = false;
+      }
+    }
+
+    this.shareBtn.textContent = copied ? 'COPIED!' : 'COPY FAILED';
+    this.shareBtn.classList.toggle('copied', copied);
+    if (this.shareResetTimer) clearTimeout(this.shareResetTimer);
+    this.shareResetTimer = setTimeout(() => {
+      if (this.shareBtn) {
+        this.shareBtn.textContent = 'SHARE RESULT';
+        this.shareBtn.classList.remove('copied');
+      }
+    }, 1800);
   }
 
   setDistance(distanceM) {
@@ -143,6 +197,7 @@ export class Screens {
     this.startScreenEl.classList.add('hidden');
     this.countdownEl.classList.add('hidden');
     this.resultsScreenEl.classList.remove('hidden');
+    if (this.shareBtn) this.shareBtn.classList.add('hidden');
 
     this.resultsTitleEl.textContent = 'CAPSIZED!';
     this.resultsTitleEl.className = 'results-title capsize';
@@ -165,21 +220,28 @@ export class Screens {
     this.startScreenEl.classList.add('hidden');
     this.countdownEl.classList.add('hidden');
     this.resultsScreenEl.classList.remove('hidden');
+    if (this.shareBtn) {
+      const url = typeof window !== 'undefined' ? window.location.origin : 'https://oarful.vercel.app';
+      this.lastShareMessage = buildShareMessage(courseLength, state.penalisedTime, state.penaltyCount, url);
+      this.shareBtn.textContent = 'SHARE RESULT';
+      this.shareBtn.classList.remove('copied', 'hidden');
+    }
 
     this.resultsTitleEl.textContent = `${courseLength}m FINISHED!`;
     this.resultsTitleEl.className = 'results-title finish';
 
     const penSec = state.penaltyCount * 3;
     const totalCrabs = state.oars.near.crabCount + state.oars.far.crabCount;
+    const penClass = state.penaltyCount === 0 ? 'res-row muted' : 'res-row';
     this.resultsBodyEl.innerHTML = `
       <div class="res-row"><span>Raw Time</span><strong>${formatTime(state.raceTime)}</strong></div>
-      <div class="res-row"><span>Course Penalties</span><strong>${state.penaltyCount} (+${penSec}s)</strong></div>
+      <div class="${penClass}"><span>Course Penalties</span><strong>${state.penaltyCount} (+${penSec}s)</strong></div>
       <div class="res-row highlight"><span>Penalised Time</span><strong>${formatTime(state.penalisedTime)}</strong></div>
       <div class="res-row"><span>Crabs Caught</span><strong>${totalCrabs}</strong></div>
     `;
 
     if (isNewBest) {
-      this.resultsPbEl.textContent = `NEW ${courseLength}m PERSONAL BEST! (${formatTime(best.penalisedTime)})`;
+      this.resultsPbEl.textContent = `🏆 NEW ${courseLength}m PERSONAL BEST!`;
       this.resultsPbEl.className = 'results-pb new-best';
     } else if (best) {
       this.resultsPbEl.textContent = `${courseLength}m Personal Best: ${formatTime(best.penalisedTime)}`;
