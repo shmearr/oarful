@@ -37,8 +37,8 @@ export class HudOverlay {
   reset() {
     this.hintController.reset();
     if (this.steeringHintEl) {
-      this.steeringHintEl.textContent = 'On course';
-      this.steeringHintEl.className = 'hint-neutral';
+      this.steeringHintEl.textContent = '';
+      this.steeringHintEl.className = 'hidden';
     }
   }
 
@@ -59,7 +59,7 @@ export class HudOverlay {
     const isCrab = state.oars.near.crabSeverity > 0.25 || state.oars.far.crabSeverity > 0.25;
     this.crabAlertEl.classList.toggle('hidden', !isCrab || state.raceState !== 'racing');
 
-    // Contextual steering hint (neutral "On course" when straight & safe; Sideways! at priority 3)
+    // Contextual steering hint (hidden at start; shows "On course" briefly only after correcting an error)
     const hint = this.hintController.update(state, dt);
     if (this.steeringHintEl) {
       if (state.raceState !== 'racing') {
@@ -73,9 +73,11 @@ export class HudOverlay {
         } else {
           this.steeringHintEl.className = 'hint-warn';
         }
-      } else {
+      } else if (this.hintController.onCourseTimer > 0) {
         this.steeringHintEl.textContent = 'On course';
         this.steeringHintEl.className = 'hint-neutral';
+      } else {
+        this.steeringHintEl.className = 'hidden';
       }
     }
 

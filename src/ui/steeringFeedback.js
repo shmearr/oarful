@@ -133,6 +133,8 @@ export class SteeringHintController {
     this.holdTimer = 0;
     this.pendingType = null;
     this.pendingTimer = 0;
+    this.hadError = false;
+    this.onCourseTimer = 0;
   }
 
   reset() {
@@ -140,6 +142,8 @@ export class SteeringHintController {
     this.holdTimer = 0;
     this.pendingType = null;
     this.pendingTimer = 0;
+    this.hadError = false;
+    this.onCourseTimer = 0;
   }
 
   _stillValidForActive(boat) {
@@ -163,6 +167,7 @@ export class SteeringHintController {
     const boat = state.boat;
     const candidate = evaluateSteeringHint(boat, this.cfg);
     this.holdTimer = Math.max(0, this.holdTimer - dt);
+    this.onCourseTimer = Math.max(0, this.onCourseTimer - dt);
 
     if (candidate) {
       // Sideways! (priority 3) appears immediately if already active or persisted
@@ -178,6 +183,8 @@ export class SteeringHintController {
           this.holdTimer = this.cfg.hintMinHoldSec;
           this.pendingType = null;
           this.pendingTimer = 0;
+          this.hadError = true;
+          this.onCourseTimer = 0;
         }
         return this.activeHint;
       }
@@ -186,6 +193,8 @@ export class SteeringHintController {
       if (candidate.priority > this.activeHint.priority) {
         this.activeHint = candidate;
         this.holdTimer = this.cfg.hintMinHoldSec;
+        this.hadError = true;
+        this.onCourseTimer = 0;
         return this.activeHint;
       }
 
@@ -197,6 +206,8 @@ export class SteeringHintController {
       if (candidate.type !== this.activeHint.type && this.holdTimer <= 0) {
         this.activeHint = candidate;
         this.holdTimer = this.cfg.hintMinHoldSec;
+        this.hadError = true;
+        this.onCourseTimer = 0;
       }
       return this.activeHint;
     }
@@ -208,6 +219,10 @@ export class SteeringHintController {
     // Clear active hint only after holdTimer expires AND boat recovers inside exit threshold
     if (this.activeHint && this.holdTimer <= 0 && !this._stillValidForActive(boat)) {
       this.activeHint = null;
+      if (this.hadError) {
+        this.onCourseTimer = this.cfg.onCourseShowSec ?? 1.8;
+        this.hadError = false;
+      }
     }
 
     return this.activeHint;

@@ -21,6 +21,7 @@ export const STEERING_CONFIG = {
   hintDriftExitM: 2.8,          // m: must recover inside this to clear buoy hint
   hintPersistInSec: 0.35,       // Condition must persist 0.35s before showing hint
   hintMinHoldSec: 1.0,          // Prevents switching directly between directions within 1.0s
+  onCourseShowSec: 1.8,         // Show "On course" briefly only after correcting an error
 
   // Balance bar warning thresholds (fraction of PHYSICS_CONFIG.capsizeAngle)
   balanceAmberRatio: 0.50,
