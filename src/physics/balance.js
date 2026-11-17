@@ -28,18 +28,20 @@ export function stepBalance(balance, nearOar, farOar, seatAccel, torsoAngle, tor
 
   const nearImmersion = nearOar.engaged ? clamp(nearOar.depth / params.bladeSubmergedDepth, 0, 1.1) : 0;
   const farImmersion = farOar.engaged ? clamp(farOar.depth / params.bladeSubmergedDepth, 0, 1.1) : 0;
-  const totalImmersion = nearImmersion + farImmersion;
+  const nearStable = nearImmersion * (1 - clamp(nearOar.crabSeverity || 0, 0, 1));
+  const farStable = farImmersion * (1 - clamp(farOar.crabSeverity || 0, 0, 1));
+  const totalImmersion = nearStable + farStable;
 
   // Hydrostatic restoring torque weakens with fatigue
   const fatigueScale = 1 - params.fatigueRollPenalty * clamp(fatigueLevel, 0, 1);
   const restoringTorque = -params.rollStiffness * fatigueScale * balance.roll - params.rollDamping * balance.rollRate;
 
-  // Outrigger stabilization from submerged blades
+  // Outrigger stabilization from submerged (non-crabbing) blades
   let outriggerTorque = -params.outriggerDamping * totalImmersion * balance.rollRate;
-  if (balance.roll > 0 && nearImmersion > 0) {
-    outriggerTorque -= params.outriggerStiffness * nearImmersion * balance.roll;
-  } else if (balance.roll < 0 && farImmersion > 0) {
-    outriggerTorque += params.outriggerStiffness * farImmersion * -balance.roll;
+  if (balance.roll > 0 && nearStable > 0) {
+    outriggerTorque -= params.outriggerStiffness * nearStable * balance.roll;
+  } else if (balance.roll < 0 && farStable > 0) {
+    outriggerTorque += params.outriggerStiffness * farStable * -balance.roll;
   }
 
   // Supporting buoyancy torque when a blade rests on its side

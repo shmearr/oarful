@@ -111,7 +111,7 @@ export const PHYSICS_CONFIG = {
   oarAsymmetryRollFactor: 0.16,
   torsoRollFactor: 16.0,
   seatAccelRollFactor: 0.40,
-  capsizeAngle: 0.65, // ~37 deg
+  capsizeAngle: 0.52, // ~30 deg
   capsizeGravityTorque: 130.0,
 
   // Course & boundaries

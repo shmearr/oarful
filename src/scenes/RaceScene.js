@@ -19,6 +19,7 @@ import { DebugOverlay } from '../ui/DebugOverlay.js';
 import { Screens } from '../ui/Screens.js';
 import { savePersonalBest } from '../ui/storage.js';
 import { SoundEngine } from '../audio/SoundEngine.js';
+import { trackEvent } from '../analytics.js';
 
 function lerp(a, b, t) {
   return a + (b - a) * t;
@@ -97,6 +98,10 @@ export class RaceScene extends Phaser.Scene {
     this.prevAudioFarEngaged = false;
     this.prevAudioNearCrab = false;
     this.prevAudioFarCrab = false;
+    this.hasStartedOnce = false;
+    this.lastOutcome = null;
+    this.gameStartedTracked = false;
+    this.raceReadyAtMs = null;
 
     this.muteBtn = document.getElementById('mute-btn');
     this.startMuteBtn = document.getElementById('start-mute-btn');
@@ -113,9 +118,19 @@ export class RaceScene extends Phaser.Scene {
     if (this.startMuteBtn) {
       this.startMuteBtn.addEventListener('click', () => handleMuteClick(this.startMuteBtn));
     }
+    const handleRestart = () => {
+      if ((this.phase === 'results' || this.phase === 'capsize_delay') && this.lastOutcome) {
+        trackEvent('game_replayed', {
+          distance_mode: `${this.params.courseLength}m`,
+          previous_outcome: this.lastOutcome
+        });
+      }
+      this.startRace(this.params.courseLength);
+    };
+
     this.screens = new Screens({
       onStart: (dist) => this.startRace(dist),
-      onRestart: () => this.startRace(this.params.courseLength),
+      onRestart: handleRestart,
       onOpenHelp: () => this.openHelp(),
       onCloseHelp: () => this.closeHelp(),
       onSelectDistance: (dist) => {
@@ -131,7 +146,7 @@ export class RaceScene extends Phaser.Scene {
     this.inputManager = new InputManager({
       onRestart: () => {
         if (this.phase !== 'start') {
-          this.startRace(this.params.courseLength);
+          handleRestart();
         }
       },
       onStart: () => {
@@ -197,6 +212,9 @@ export class RaceScene extends Phaser.Scene {
     this.prevAudioFarEngaged = false;
     this.prevAudioNearCrab = false;
     this.prevAudioFarCrab = false;
+    this.lastOutcome = null;
+    this.gameStartedTracked = false;
+    this.raceReadyAtMs = null;
     this.projection.reset(this.state.boat);
     this.waterRenderer.reset();
     this.hud.reset(courseLength);
@@ -215,6 +233,7 @@ export class RaceScene extends Phaser.Scene {
       if (this.countdownTimer <= 0) {
         this.phase = 'racing';
         this.state.raceState = 'racing';
+        this.raceReadyAtMs = performance.now();
         this.goBannerTimer = 0.75;
         this.screens.showGo(true);
         this.soundEngine.playCountdownTick(true);
@@ -264,15 +283,34 @@ export class RaceScene extends Phaser.Scene {
       this.accumulator = 0;
     }
 
-    // Detect race end transitions after stepping simulation
+    // Detect race start (first player oar input) and race end transitions after stepping simulation
     if (this.phase === 'racing') {
+      if (this.state.timerStarted && !this.gameStartedTracked) {
+        this.gameStartedTracked = true;
+        const timeToFirstStrokeMs = this.raceReadyAtMs !== null
+          ? Math.max(0, Math.round(performance.now() - this.raceReadyAtMs))
+          : 0;
+        trackEvent('game_started', {
+          distance_mode: `${this.params.courseLength}m`,
+          time_to_first_stroke_ms: timeToFirstStrokeMs,
+          is_replay: this.hasStartedOnce
+        });
+        this.hasStartedOnce = true;
+      }
+
       if (this.state.raceState === 'capsized') {
         this.phase = 'capsize_delay';
+        this.lastOutcome = 'capsized';
         this.capsizeDelayTimer = this.capsizeDelayDuration;
         this.screens.hideCountdown();
         this.soundEngine.playCapsize();
       } else if (this.state.raceState === 'finished') {
         this.phase = 'results';
+        this.lastOutcome = 'completed';
+        trackEvent('race_completed', {
+          distance_mode: `${this.params.courseLength}m`,
+          finish_time_sec: Number(this.state.penalisedTime.toFixed(2))
+        });
         this.screens.hideCountdown();
         this.soundEngine.playFinish();
         const pbResult = savePersonalBest(this.state.penalisedTime, this.state.raceTime, this.params.courseLength);
