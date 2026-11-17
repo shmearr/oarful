@@ -16,13 +16,15 @@ export class BoatRenderer {
     this.hullGraphics = scene.add.graphics().setDepth(2.5);
     this.nearOarGraphics = scene.add.graphics().setDepth(4.0);
 
+    const textResolution = typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 2) : 2;
     const labelStyle = {
       fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
       fontSize: '13px',
       fontStyle: 'bold',
       color: '#ffffff',
       backgroundColor: '#0b132bcc',
-      padding: { x: 4, y: 1 }
+      padding: { x: 4, y: 1 },
+      resolution: textResolution
     };
     this.farOarLabel = scene.add.text(0, 0, 'W', labelStyle).setOrigin(0.5, 0.5).setDepth(4.5);
     this.nearOarLabel = scene.add.text(0, 0, 'Q', labelStyle).setOrigin(0.5, 0.5).setDepth(4.5);
@@ -133,7 +135,7 @@ export class BoatRenderer {
     const lx = pPivot.x + (pBlade.x - pPivot.x) * labelT + nx * (isNear ? 12 : -12);
     const ly = pPivot.y + (pBlade.y - pPivot.y) * labelT + ny * (isNear ? 12 : -12);
     const labelObj = isNear ? this.nearOarLabel : this.farOarLabel;
-    labelObj.setPosition(lx, ly);
+    labelObj.setPosition(Math.round(lx), Math.round(ly));
 
     return { handleScreen: pHandle, handleWorld: handleW };
   }

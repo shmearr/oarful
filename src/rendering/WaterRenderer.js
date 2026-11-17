@@ -16,16 +16,18 @@ export class WaterRenderer {
     this.wakeGraphics = scene.add.graphics().setDepth(1.5);
     this.particleGraphics = scene.add.graphics().setDepth(6);
 
+    const textResolution = typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 2) : 2;
     this.courseLength = PHYSICS_CONFIG.courseLength;
     this.markerLabels = [];
     for (let m = 0; m <= 500; m += 50) {
       const label = scene.add.text(0, 0, m === 0 ? 'START' : `${m}m`, {
-        fontFamily: 'monospace',
+        fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
         fontSize: '12px',
         fontStyle: 'bold',
         color: '#d8f3dc',
         backgroundColor: '#071e3dcc',
-        padding: { x: 5, y: 2 }
+        padding: { x: 6, y: 3 },
+        resolution: textResolution
       }).setOrigin(0.5, 0).setDepth(1.2);
       this.markerLabels.push({ metre: m, text: label });
     }
@@ -174,7 +176,7 @@ export class WaterRenderer {
         cg.strokePath();
 
         item.text.setVisible(true);
-        item.text.setPosition(pTop.x, pTop.y + 8);
+        item.text.setPosition(Math.round(pTop.x), Math.round(pTop.y + 8));
       } else {
         item.text.setVisible(false);
       }
