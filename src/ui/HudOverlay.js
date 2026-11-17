@@ -39,7 +39,7 @@ export class HudOverlay {
     if (!this.pbEl) return;
     const pb = loadPersonalBest(courseLength);
     if (pb) {
-      this.pbEl.textContent = `PB (${courseLength}m) ${formatRaceTime(pb.penalisedTime)}`;
+      this.pbEl.textContent = `PB ${formatRaceTime(pb.penalisedTime)}`;
       this.pbEl.classList.remove('hidden');
     } else {
       this.pbEl.classList.add('hidden');
