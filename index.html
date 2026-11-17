@@ -10,15 +10,19 @@
       <div id="game-wrapper">
         <div id="game-container"></div>
 
-        <!-- Minimal Stage 1 HUD -->
+        <!-- HUD -->
         <div id="hud-top">
           <div class="hud-card">
             <span class="hud-label">DISTANCE</span>
-            <span id="hud-distance" class="hud-val">0.0 / 500 m</span>
+            <span id="hud-distance" class="hud-val">0.0 / 200 m</span>
+            <div class="hud-progress-track">
+              <div id="hud-progress-fill" class="hud-progress-fill"></div>
+            </div>
           </div>
           <div class="hud-card">
             <span class="hud-label">TIME</span>
             <span id="hud-time" class="hud-val">0:00.00</span>
+            <span id="hud-pb" class="hud-sub hidden">PB (200m) 0:00.00</span>
             <span id="hud-penalty" class="hud-sub hidden">+0s pen (0:00.00)</span>
           </div>
           <div class="hud-card">
@@ -63,12 +67,51 @@
             <span><kbd>F2</kbd> Debug</span>
           </div>
         </div>
+        <button id="help-btn" class="hud-help-btn" type="button" title="Help &amp; Distance Mode">Help / Mode</button>
 
-        <!-- Status banner (Capsize / Finish) -->
+        <!-- Alerts & Stage 3 Race Screens -->
         <div id="crab-alert" class="hidden">CRAB!</div>
-        <div id="status-banner" class="hidden">
-          <div id="status-title"></div>
-          <div id="status-sub"></div>
+
+        <div id="countdown-banner" class="hidden">
+          <div id="countdown-text" class="countdown-num">3</div>
+          <div id="countdown-sub"></div>
+        </div>
+
+        <div id="start-screen" class="modal-overlay">
+          <div class="modal-card">
+            <h1 class="modal-title">OARFUL</h1>
+            <p class="modal-subtitle">Single Scull Sprint</p>
+            <div class="mode-toggle" role="group" aria-label="Race distance">
+              <button id="mode-200-btn" class="mode-btn active" type="button">200m Sprint</button>
+              <button id="mode-500-btn" class="mode-btn" type="button">500m Classic</button>
+            </div>
+            <div id="start-pb" class="start-pb hidden"></div>
+            <div class="controls-grid">
+              <div><kbd>Q</kbd> / <kbd>A</kbd> Near Oar (drop &amp; pull)</div>
+              <div><kbd>W</kbd> / <kbd>Z</kbd> Far Oar (drop &amp; pull)</div>
+              <div><kbd>P</kbd> Leg Drive (slide toward bow)</div>
+              <div><kbd>O</kbd> Recovery (slide back to catch)</div>
+            </div>
+            <p class="modal-tip">
+              Steer by balancing Q and W strokes. Watch the projected path to stay between the buoys, and lift your blades before sliding back!
+            </p>
+            <div class="modal-actions">
+              <button id="start-btn" class="primary-btn" type="button">START 200m RACE (Space)</button>
+              <button id="close-help-btn" class="secondary-btn hidden" type="button">RESUME</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="results-screen" class="modal-overlay hidden">
+          <div class="modal-card">
+            <h2 id="results-title" class="results-title"></h2>
+            <div id="results-body" class="results-body"></div>
+            <div id="results-pb" class="results-pb"></div>
+            <div class="modal-actions">
+              <button id="restart-btn" class="primary-btn" type="button">RACE AGAIN (R)</button>
+              <button id="results-help-btn" class="secondary-btn" type="button">MODE / HELP</button>
+            </div>
+          </div>
         </div>
 
         <!-- F2 Debug Overlay -->

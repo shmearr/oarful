@@ -16,18 +16,20 @@ export class WaterRenderer {
     this.wakeGraphics = scene.add.graphics().setDepth(1.5);
     this.particleGraphics = scene.add.graphics().setDepth(6);
 
+    this.courseLength = PHYSICS_CONFIG.courseLength;
     this.markerLabels = [];
     for (let m = 0; m <= 500; m += 50) {
-      const label = scene.add.text(0, 0, m === 0 ? 'START' : m === 500 ? 'FINISH 500m' : `${m}m`, {
+      const label = scene.add.text(0, 0, m === 0 ? 'START' : `${m}m`, {
         fontFamily: 'monospace',
         fontSize: '12px',
         fontStyle: 'bold',
-        color: m === 500 ? '#ffd166' : '#d8f3dc',
+        color: '#d8f3dc',
         backgroundColor: '#071e3dcc',
         padding: { x: 5, y: 2 }
       }).setOrigin(0.5, 1).setDepth(1.2);
       this.markerLabels.push({ metre: m, text: label });
     }
+    this.setCourseLength(this.courseLength);
 
     this.splashes = [];
     this.wakePoints = [];
@@ -45,6 +47,16 @@ export class WaterRenderer {
     g.clear();
     g.fillGradientStyle(0x0b3954, 0x0b3954, 0x082a40, 0x082a40, 1);
     g.fillRect(0, 0, this.proj.width, this.proj.height);
+  }
+
+  setCourseLength(courseLength) {
+    this.courseLength = courseLength;
+    for (const item of this.markerLabels) {
+      const m = item.metre;
+      const isFinish = m === courseLength;
+      item.text.setText(m === 0 ? 'START' : isFinish ? `FINISH ${courseLength}m` : `${m}m`);
+      item.text.setColor(isFinish ? '#ffd166' : '#d8f3dc');
+    }
   }
 
   reset() {
@@ -130,14 +142,14 @@ export class WaterRenderer {
     // 3. 3D-projected floating buoys along ±6m lines
     const bStep = CAMERA_CONFIG.buoySpacingM;
     const startBX = Math.max(0, Math.floor(minWX / bStep) * bStep);
-    const endBX = Math.min(500, Math.ceil(maxWX / bStep) * bStep);
+    const endBX = Math.min(this.courseLength, Math.ceil(maxWX / bStep) * bStep);
     for (let bx = startBX; bx <= endBX; bx += bStep) {
       for (const by of [-halfW, halfW]) {
         const shadow = this.proj.project(bx, by, 0);
         const top = this.proj.project(bx, by, 0.14);
         cg.fillStyle(0x031926, 0.45);
         cg.fillEllipse(shadow.x, shadow.y + 2, 11, 7);
-        cg.fillStyle(bx === 0 ? 0x06d6a0 : bx === 500 ? 0xff595e : 0xff9f1c, 1);
+        cg.fillStyle(bx === 0 ? 0x06d6a0 : bx === this.courseLength ? 0xff595e : 0xff9f1c, 1);
         cg.fillCircle(top.x, top.y, 5);
         cg.fillStyle(0xffffff, 0.55);
         cg.fillCircle(top.x - 1.5, top.y - 1.5, 1.8);
@@ -147,10 +159,11 @@ export class WaterRenderer {
     // 4. 50m distance lines & start/finish markers
     for (const item of this.markerLabels) {
       const m = item.metre;
-      if (m >= minWX - 2 && m <= maxWX + 2) {
+      if (m <= this.courseLength && m >= minWX - 2 && m <= maxWX + 2) {
+        const isFinish = m === this.courseLength;
         const pTop = this.proj.project(m, -halfW, 0);
         const pBot = this.proj.project(m, halfW, 0);
-        cg.lineStyle(m === 0 || m === 500 ? 3 : 1.5, m === 500 ? 0xffd166 : 0xffffff, m === 0 || m === 500 ? 0.65 : 0.25);
+        cg.lineStyle(m === 0 || isFinish ? 3 : 1.5, isFinish ? 0xffd166 : 0xffffff, m === 0 || isFinish ? 0.65 : 0.25);
         cg.beginPath();
         cg.moveTo(pTop.x, pTop.y);
         cg.lineTo(pBot.x, pBot.y);

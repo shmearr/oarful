@@ -9,10 +9,11 @@ import { CONTROL_BINDINGS, SYSTEM_BINDINGS, createEmptyInput } from '../config/c
 const LATIN_LETTER_RE = /^[a-z]$/;
 
 export class InputManager {
-  constructor({ onRestart = null, onToggleDebug = null } = {}) {
+  constructor({ onRestart = null, onToggleDebug = null, onStart = null } = {}) {
     this.held = createEmptyInput();
     this.onRestart = onRestart;
     this.onToggleDebug = onToggleDebug;
+    this.onStart = onStart;
 
     this._onKeyDown = this._handleKeyDown.bind(this);
     this._onKeyUp = this._handleKeyUp.bind(this);
@@ -67,6 +68,13 @@ export class InputManager {
       event.preventDefault();
       if (this.onRestart) this.onRestart();
       return;
+    }
+
+    if (event.code === 'Space' || event.code === 'Enter') {
+      if (this.onStart && this.onStart()) {
+        event.preventDefault();
+        return;
+      }
     }
 
     const action = this._resolveAction(event);

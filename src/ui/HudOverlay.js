@@ -6,6 +6,7 @@
 import { PHYSICS_CONFIG } from '../config/physics.js';
 import { STEERING_CONFIG } from '../config/steering.js';
 import { SteeringHintController } from './steeringFeedback.js';
+import { loadPersonalBest } from './storage.js';
 
 function formatRaceTime(seconds) {
   const mins = Math.floor(seconds / 60);
@@ -16,7 +17,9 @@ function formatRaceTime(seconds) {
 export class HudOverlay {
   constructor() {
     this.distanceEl = document.getElementById('hud-distance');
+    this.progressFillEl = document.getElementById('hud-progress-fill');
     this.timeEl = document.getElementById('hud-time');
+    this.pbEl = document.getElementById('hud-pb');
     this.penaltyEl = document.getElementById('hud-penalty');
     this.speedEl = document.getElementById('hud-speed');
     this.balanceNeedleEl = document.getElementById('balance-needle');
@@ -24,27 +27,40 @@ export class HudOverlay {
     this.crabAlertEl = document.getElementById('crab-alert');
     this.steeringHintEl = document.getElementById('steering-hint');
     this.steeringExplainerEl = document.getElementById('steering-explainer');
-    this.statusBannerEl = document.getElementById('status-banner');
-    this.statusTitleEl = document.getElementById('status-title');
-    this.statusSubEl = document.getElementById('status-sub');
 
     this.hintController = new SteeringHintController(STEERING_CONFIG);
     if (this.steeringExplainerEl) {
       this.steeringExplainerEl.textContent = STEERING_CONFIG.steeringExplainer;
     }
+    this.refreshPb(200);
   }
 
-  reset() {
+  refreshPb(courseLength = 200) {
+    if (!this.pbEl) return;
+    const pb = loadPersonalBest(courseLength);
+    if (pb) {
+      this.pbEl.textContent = `PB (${courseLength}m) ${formatRaceTime(pb.penalisedTime)}`;
+      this.pbEl.classList.remove('hidden');
+    } else {
+      this.pbEl.classList.add('hidden');
+    }
+  }
+
+  reset(courseLength = 200) {
     this.hintController.reset();
+    this.refreshPb(courseLength);
     if (this.steeringHintEl) {
       this.steeringHintEl.textContent = '';
       this.steeringHintEl.className = 'hidden';
     }
   }
 
-  update(state, dt = 1 / 60) {
-    const dist = Math.max(0, Math.min(PHYSICS_CONFIG.courseLength, state.boat.distance));
-    this.distanceEl.textContent = `${dist.toFixed(1)} / ${PHYSICS_CONFIG.courseLength} m`;
+  update(state, dt = 1 / 60, courseLength = PHYSICS_CONFIG.courseLength) {
+    const dist = Math.max(0, Math.min(courseLength, state.boat.distance));
+    this.distanceEl.textContent = `${dist.toFixed(1)} / ${courseLength} m`;
+    if (this.progressFillEl) {
+      this.progressFillEl.style.width = `${(dist / courseLength) * 100}%`;
+    }
     this.timeEl.textContent = formatRaceTime(state.raceTime);
 
     if (state.penaltyCount > 0) {
@@ -103,18 +119,5 @@ export class HudOverlay {
         : absRatio >= STEERING_CONFIG.balanceAmberRatio
           ? 'balance-val-amber'
           : '';
-
-    if (state.raceState === 'capsized') {
-      this.statusBannerEl.classList.remove('hidden');
-      this.statusTitleEl.textContent = 'CAPSIZED!';
-      this.statusSubEl.textContent = `At ${dist.toFixed(1)} m — Press R to restart`;
-    } else if (state.raceState === 'finished') {
-      this.statusBannerEl.classList.remove('hidden');
-      const penText = state.penaltyCount > 0 ? ` (Penalised: ${formatRaceTime(state.penalisedTime)})` : '';
-      this.statusTitleEl.textContent = `FINISHED — ${formatRaceTime(state.raceTime)}${penText}`;
-      this.statusSubEl.textContent = 'Press R to race again';
-    } else {
-      this.statusBannerEl.classList.add('hidden');
-    }
   }
 }

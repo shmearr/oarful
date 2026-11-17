@@ -454,3 +454,30 @@ test('(k) Steering feedback matches one-oar physics yaw and corrective oar rever
 
   console.log(`[REPORT] (k) Steering feedback | nearHdg=${nearOnly.finalHeading.toFixed(3)} (rec=${nearHint.correctiveOar}) | farHdg=${farOnly.finalHeading.toFixed(3)} (rec=${farHint.correctiveOar}) | pass=true`);
 });
+
+test('(l) Countdown allows joint setup while gating propulsion and race timer until first input after Go', () => {
+  const s = createInitialState(PHYSICS_CONFIG, { raceState: 'countdown' });
+  const dt = PHYSICS_CONFIG.fixedDt;
+
+  // Hold Q, W, P during countdown for 0.5s
+  for (let i = 0; i < 60; i++) {
+    stepSimulation(s, { q: true, w: true, o: false, p: true }, dt, PHYSICS_CONFIG);
+  }
+  assert.ok(s.rower.seatPos > 0.1, 'Seat must respond during countdown');
+  assert.ok(s.oars.near.depth > 0.1, 'Blade depth must respond during countdown');
+  assert.equal(s.telemetry.totalPropulsion, 0, 'Propulsion must be disabled during countdown');
+  assert.equal(s.raceTime, 0, 'Timer must stay 0 during countdown');
+  assert.equal(s.boat.distance, 0, 'Boat must remain at 0m during countdown');
+
+  // Transition to racing (Go), but no input yet -> timer must still stay 0
+  s.raceState = 'racing';
+  for (let i = 0; i < 30; i++) {
+    stepSimulation(s, createEmptyInput(), dt, PHYSICS_CONFIG);
+  }
+  assert.equal(s.raceTime, 0, 'Timer must wait for first rowing input after Go');
+
+  // First rowing input starts timer
+  stepSimulation(s, { q: true, w: true, o: false, p: true }, dt, PHYSICS_CONFIG);
+  assert.ok(s.timerStarted, 'Timer should start on first rowing input');
+  assert.ok(s.raceTime > 0, 'Race time should advance after first input');
+});
