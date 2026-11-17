@@ -67,7 +67,10 @@
             <span><kbd>F2</kbd> Debug</span>
           </div>
         </div>
-        <button id="help-btn" class="hud-help-btn" type="button" title="Help &amp; Distance Mode">Help / Mode</button>
+        <div id="bottom-right-actions">
+          <button id="mute-btn" class="hud-action-btn icon-btn muted" type="button" title="Toggle Sound" aria-label="Unmute sound"></button>
+          <button id="help-btn" class="hud-action-btn" type="button" title="Help &amp; Distance Mode">Help / Mode</button>
+        </div>
 
         <!-- Alerts & Stage 3 Race Screens -->
         <div id="crab-alert" class="hidden">CRAB!</div>
@@ -96,6 +99,7 @@
               Steer by balancing Q and W strokes. Watch the projected path to stay between the buoys, and lift your blades before sliding back!
             </p>
             <div class="modal-actions">
+              <button id="start-mute-btn" class="icon-btn modal-mute-btn muted" type="button" title="Toggle Sound" aria-label="Unmute sound"></button>
               <button id="start-btn" class="primary-btn" type="button">START 200m RACE (Space)</button>
               <button id="close-help-btn" class="secondary-btn hidden" type="button">RESUME</button>
             </div>

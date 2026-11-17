@@ -25,7 +25,8 @@ body {
 
 #game-wrapper {
   position: relative;
-  width: min(960px, 100vw);
+  width: min(960px, 100vw, calc(100vh * 16 / 9));
+  max-height: 100vh;
   aspect-ratio: 16 / 9;
   box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
   border-radius: 8px;
@@ -49,23 +50,54 @@ body {
   pointer-events: none;
 }
 
-.hud-help-btn {
+#bottom-right-actions {
   position: absolute;
   bottom: 10px;
-  right: 10px;
+  right: 12px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
   pointer-events: auto;
-  background: rgba(11, 19, 43, 0.86);
+}
+
+.hud-action-btn {
+  background: rgba(11, 19, 43, 0.88);
   border: 1px solid rgba(144, 224, 239, 0.35);
   border-radius: 6px;
-  padding: 6px 12px;
+  padding: 6px 11px;
   color: #e0fbfc;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
 }
 
-.hud-help-btn:hover {
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 8px;
+  min-width: 32px;
+  height: 30px;
+  color: #06d6a0;
+}
+
+.icon-btn.muted {
+  color: #94a3b8;
+  border-color: rgba(148, 163, 184, 0.35);
+}
+
+.modal-mute-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1.5px solid rgba(6, 214, 160, 0.55);
+  border-radius: 8px;
+  height: 38px;
+  min-width: 40px;
+  cursor: pointer;
+}
+
+.modal-mute-btn:hover,
+.hud-action-btn:hover {
   border-color: #ffd166;
   color: #ffd166;
 }
@@ -352,8 +384,8 @@ body {
   border-radius: 6px;
   padding: 5px 12px;
   display: flex;
-  gap: 14px;
-  font-size: 12px;
+  gap: 12px;
+  font-size: 11px;
   white-space: nowrap;
 }
 
@@ -413,7 +445,7 @@ kbd {
 }
 
 .modal-card {
-  width: min(440px, 90%);
+  width: min(540px, 92%);
   background: rgba(11, 19, 43, 0.96);
   border: 2px solid #90e0ef;
   border-radius: 12px;
@@ -450,12 +482,13 @@ kbd {
 .controls-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px 12px;
+  gap: 8px 18px;
   text-align: left;
   font-size: 12px;
+  white-space: nowrap;
   background: rgba(255, 255, 255, 0.05);
   border-radius: 8px;
-  padding: 10px 12px;
+  padding: 10px 14px;
   margin-bottom: 12px;
 }
 

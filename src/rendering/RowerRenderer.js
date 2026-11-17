@@ -30,33 +30,33 @@ export class RowerRenderer {
     g.lineTo(seatR.x, seatR.y);
     g.strokePath();
 
-    // 2. High-contrast legs: white shoes -> peach shins -> cyan shorts/thighs -> hips
+    // 2. High-contrast legs: separated white shoes -> peach shins -> cyan shorts/thighs -> hips
     const footX = -0.78;
     const legSpan = Math.max(0.25, seatX - footX);
     const kneeLiftZ = 0.21 + Math.max(0.05, 0.36 - legSpan * 0.30);
     const kneeX = (seatX + footX) * 0.5;
 
-    for (const sideY of [-0.085, 0.085]) {
-      const pFoot = this.proj.projectBoatPoint(boat, roll, footX, sideY, 0.14);
-      const pAnkle = this.proj.projectBoatPoint(boat, roll, footX + 0.08, sideY, 0.18);
-      const pKnee = this.proj.projectBoatPoint(boat, roll, kneeX, sideY * 1.15, kneeLiftZ);
-      const pHip = this.proj.projectBoatPoint(boat, roll, seatX, sideY, 0.21);
+    for (const sideY of [-0.095, 0.095]) {
+      const pFoot = this.proj.projectBoatPoint(boat, roll, footX, sideY * 1.12, 0.14);
+      const pAnkle = this.proj.projectBoatPoint(boat, roll, footX + 0.07, sideY * 1.12, 0.18);
+      const pKnee = this.proj.projectBoatPoint(boat, roll, kneeX, sideY * 1.22, kneeLiftZ);
+      const pHip = this.proj.projectBoatPoint(boat, roll, seatX, sideY * 0.95, 0.21);
 
-      // White rowing shoe at footplate
+      // Sleek separated white rowing shoe at footplate
       g.fillStyle(0xf8f9fa, 1);
-      g.lineStyle(1.5, 0x1d3557, 1);
-      g.fillCircle(pFoot.x, pFoot.y, 4);
-      g.strokeCircle(pFoot.x, pFoot.y, 4);
+      g.lineStyle(1.2, 0x1d3557, 1);
+      g.fillEllipse(pFoot.x, pFoot.y, 5.5, 3.6);
+      g.strokeEllipse(pFoot.x, pFoot.y, 5.5, 3.6);
 
       // Peach lower leg (shin)
-      g.lineStyle(5, 0xffcdb2, 1);
+      g.lineStyle(3.8, 0xffcdb2, 1);
       g.beginPath();
       g.moveTo(pAnkle.x, pAnkle.y);
       g.lineTo(pKnee.x, pKnee.y);
       g.strokePath();
 
       // Bright cyan shorts / thigh
-      g.lineStyle(6.5, 0x38bdf8, 1);
+      g.lineStyle(5.5, 0x38bdf8, 1);
       g.beginPath();
       g.moveTo(pHip.x, pHip.y);
       g.lineTo(pKnee.x, pKnee.y);
@@ -64,7 +64,7 @@ export class RowerRenderer {
 
       // Knee joint cap
       g.fillStyle(0x7dd3fc, 1);
-      g.fillCircle(pKnee.x, pKnee.y, 3.2);
+      g.fillCircle(pKnee.x, pKnee.y, 2.8);
     }
 
     // 3. Shaped coral-red sleeveless singlet torso (hips -> shoulders)

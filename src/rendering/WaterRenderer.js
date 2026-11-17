@@ -32,6 +32,8 @@ export class WaterRenderer {
     this.setCourseLength(this.courseLength);
 
     this.splashes = [];
+    this.puddles = [];
+    this.puddleTimer = 0;
     this.wakePoints = [];
     this.wakeTimer = 0;
     this.prevNearEngaged = false;
@@ -61,6 +63,8 @@ export class WaterRenderer {
 
   reset() {
     this.splashes = [];
+    this.puddles = [];
+    this.puddleTimer = 0;
     this.wakePoints = [];
     this.wakeTimer = 0;
     this.prevNearEngaged = false;
@@ -255,13 +259,34 @@ export class WaterRenderer {
     this.prevNearEngaged = near.engaged;
     this.prevFarEngaged = far.engaged;
 
-    // Drive water disturbance rings
+    // Drive water disturbance puddles (fading oar swirls left in the water)
+    this.puddleTimer += dt;
+    const spawnPuddle = this.puddleTimer >= 0.06;
+    if (spawnPuddle) this.puddleTimer = 0;
+
     for (const [oar, bw] of [[near, nearBladeW], [far, farBladeW]]) {
       if (oar.engaged && Math.abs(oar.angularVelocity) > 0.6) {
         const p = this.proj.project(bw.x, bw.y, 0);
         wg.lineStyle(1.8, 0xcaf0f8, 0.45);
         wg.strokeEllipse(p.x, p.y, 18, 12);
+        if (spawnPuddle) {
+          this.puddles.push({ wx: bw.x, wy: bw.y, age: 0, maxAge: 0.9 });
+        }
       }
+    }
+
+    for (let i = this.puddles.length - 1; i >= 0; i--) {
+      const pd = this.puddles[i];
+      pd.age += dt;
+      if (pd.age >= pd.maxAge) {
+        this.puddles.splice(i, 1);
+        continue;
+      }
+      const ratio = 1 - pd.age / pd.maxAge;
+      const r = 10 + pd.age * 22;
+      const p = this.proj.project(pd.wx, pd.wy, 0);
+      wg.lineStyle(1.4, 0x90e0ef, ratio * 0.35);
+      wg.strokeEllipse(p.x, p.y, r, r * 0.62);
     }
 
     // Dramatic crab splashes

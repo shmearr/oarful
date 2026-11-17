@@ -18,6 +18,7 @@ import { InsetMap } from '../ui/InsetMap.js';
 import { DebugOverlay } from '../ui/DebugOverlay.js';
 import { Screens } from '../ui/Screens.js';
 import { savePersonalBest } from '../ui/storage.js';
+import { SoundEngine } from '../audio/SoundEngine.js';
 
 function lerp(a, b, t) {
   return a + (b - a) * t;
@@ -89,6 +90,29 @@ export class RaceScene extends Phaser.Scene {
     this.hud = new HudOverlay();
     this.insetMap = new InsetMap(document.getElementById('inset-canvas'));
     this.debugOverlay = new DebugOverlay(this.params);
+    this.soundEngine = new SoundEngine();
+    this.lastCountdownBeat = 0;
+    this.driveSwishTimer = 0;
+    this.prevAudioNearEngaged = false;
+    this.prevAudioFarEngaged = false;
+    this.prevAudioNearCrab = false;
+    this.prevAudioFarCrab = false;
+
+    this.muteBtn = document.getElementById('mute-btn');
+    this.startMuteBtn = document.getElementById('start-mute-btn');
+    this._syncMuteBtn();
+
+    const handleMuteClick = (btn) => {
+      btn.blur();
+      this.soundEngine.toggleMute();
+      this._syncMuteBtn();
+    };
+    if (this.muteBtn) {
+      this.muteBtn.addEventListener('click', () => handleMuteClick(this.muteBtn));
+    }
+    if (this.startMuteBtn) {
+      this.startMuteBtn.addEventListener('click', () => handleMuteClick(this.startMuteBtn));
+    }
     this.screens = new Screens({
       onStart: (dist) => this.startRace(dist),
       onRestart: () => this.startRace(this.params.courseLength),
@@ -124,6 +148,20 @@ export class RaceScene extends Phaser.Scene {
     this.events.once('destroy', () => this.inputManager.destroy());
   }
 
+  _syncMuteBtn() {
+    const muted = this.soundEngine.muted;
+    const svgOn = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>`;
+    const svgOff = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>`;
+
+    for (const btn of [this.muteBtn, this.startMuteBtn]) {
+      if (!btn) continue;
+      btn.innerHTML = muted ? svgOff : svgOn;
+      btn.classList.toggle('muted', muted);
+      btn.setAttribute('aria-label', muted ? 'Unmute sound' : 'Mute sound');
+      btn.title = muted ? 'Sound Off (click to unmute)' : 'Sound On (click to mute)';
+    }
+  }
+
   openHelp() {
     if (this.phase === 'start') return;
     const canResume = this.phase === 'racing' || this.phase === 'countdown';
@@ -142,6 +180,7 @@ export class RaceScene extends Phaser.Scene {
   }
 
   startRace(courseLength = this.screens.selectedDistance) {
+    this.soundEngine.unlock();
     this.params.courseLength = courseLength;
     this.waterRenderer.setCourseLength(courseLength);
     this.state = createInitialState(this.params, { raceState: 'countdown' });
@@ -150,8 +189,14 @@ export class RaceScene extends Phaser.Scene {
     this.phase = 'countdown';
     this.pausedFromPhase = null;
     this.countdownTimer = this.countdownDuration;
+    this.lastCountdownBeat = 3;
+    this.soundEngine.playCountdownTick(false);
     this.goBannerTimer = 0;
     this.capsizeDelayTimer = 0;
+    this.prevAudioNearEngaged = false;
+    this.prevAudioFarEngaged = false;
+    this.prevAudioNearCrab = false;
+    this.prevAudioFarCrab = false;
     this.projection.reset(this.state.boat);
     this.waterRenderer.reset();
     this.hud.reset(courseLength);
@@ -172,8 +217,14 @@ export class RaceScene extends Phaser.Scene {
         this.state.raceState = 'racing';
         this.goBannerTimer = 0.75;
         this.screens.showGo(true);
+        this.soundEngine.playCountdownTick(true);
       } else {
         const beat = (this.countdownTimer / this.countdownDuration) * 3;
+        const ceilBeat = Math.ceil(beat);
+        if (ceilBeat !== this.lastCountdownBeat && ceilBeat >= 1) {
+          this.lastCountdownBeat = ceilBeat;
+          this.soundEngine.playCountdownTick(false);
+        }
         this.screens.showCountdown(beat);
       }
     } else if (this.phase === 'racing') {
@@ -219,13 +270,49 @@ export class RaceScene extends Phaser.Scene {
         this.phase = 'capsize_delay';
         this.capsizeDelayTimer = this.capsizeDelayDuration;
         this.screens.hideCountdown();
+        this.soundEngine.playCapsize();
       } else if (this.state.raceState === 'finished') {
         this.phase = 'results';
         this.screens.hideCountdown();
+        this.soundEngine.playFinish();
         const pbResult = savePersonalBest(this.state.penalisedTime, this.state.raceTime, this.params.courseLength);
         this.hud.refreshPb(this.params.courseLength);
         this.screens.showFinish(this.state, this.params.courseLength, pbResult);
       }
+    }
+
+    // Audio triggers for independent near & far oars (enter + continuous drive + crab)
+    if (this.phase === 'racing' || this.phase === 'countdown') {
+      const n = this.state.oars.near;
+      const f = this.state.oars.far;
+
+      if (n.engaged && !this.prevAudioNearEngaged && liveInput.q) this.soundEngine.playCatch('near');
+      if (f.engaged && !this.prevAudioFarEngaged && liveInput.w) this.soundEngine.playCatch('far');
+
+      if (n.engaged && n.angularVelocity > 0.7 && n.crabSeverity <= 0.25) {
+        this.soundEngine.startDrive('near', Math.min(1, n.angularVelocity / 3.5));
+      } else {
+        this.soundEngine.stopDrive('near');
+      }
+
+      if (f.engaged && f.angularVelocity > 0.7 && f.crabSeverity <= 0.25) {
+        this.soundEngine.startDrive('far', Math.min(1, f.angularVelocity / 3.5));
+      } else {
+        this.soundEngine.stopDrive('far');
+      }
+
+      const nCrab = n.crabSeverity > 0.25;
+      const fCrab = f.crabSeverity > 0.25;
+      if (nCrab && !this.prevAudioNearCrab) this.soundEngine.playCrab('near');
+      if (fCrab && !this.prevAudioFarCrab) this.soundEngine.playCrab('far');
+
+      this.prevAudioNearEngaged = n.engaged;
+      this.prevAudioFarEngaged = f.engaged;
+      this.prevAudioNearCrab = nCrab;
+      this.prevAudioFarCrab = fCrab;
+    } else {
+      this.soundEngine.stopDrive('near');
+      this.soundEngine.stopDrive('far');
     }
 
     const alpha = this.accumulator / fixedDt;
