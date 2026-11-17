@@ -713,6 +713,65 @@ kbd {
   cursor: pointer;
 }
 
+.mobile-gate {
+  display: none;
+  position: fixed;
+  inset: 0;
+  padding: 20px;
+  background: radial-gradient(circle at 50% 35%, rgba(16, 36, 70, 0.96), rgba(8, 16, 36, 0.99));
+  z-index: 100;
+}
+
+.mobile-gate-card {
+  width: min(400px, 100%);
+  padding: 26px 22px;
+}
+
+.mobile-gate-badge {
+  display: inline-block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #06d6a0;
+  background: rgba(6, 214, 160, 0.14);
+  border: 1px solid rgba(6, 214, 160, 0.45);
+  border-radius: 999px;
+  padding: 5px 14px;
+  margin-bottom: 16px;
+}
+
+.mobile-gate-keys {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+
+.mobile-gate-keys kbd {
+  padding: 5px 10px;
+  font-size: 13px;
+}
+
+.mobile-gate-copy {
+  margin-bottom: 0;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.mobile-gate-copy strong {
+  color: #ffd166;
+}
+
+@media (max-width: 767px), (hover: none) and (pointer: coarse) and (max-width: 900px) {
+  .mobile-gate {
+    display: flex;
+  }
+}
+
 .hidden {
   display: none !important;
 }
