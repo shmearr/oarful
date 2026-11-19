@@ -115,68 +115,80 @@
         </div>
 
         <div id="guide-screen" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="guide-title">
-          <div class="modal-card guide-card">
+          <div id="guide-card" class="modal-card guide-card">
             <button id="guide-x-btn" class="modal-close-btn" type="button" aria-label="Close guide">&times;</button>
             <h2 id="guide-title" class="modal-title guide-title">THE ROWING STROKE</h2>
-            <p class="modal-subtitle">Master the 4-step rhythm to build speed and stay balanced.</p>
 
-            <div class="guide-grid">
-              <div class="guide-step-card">
-                <div class="guide-step-header">
-                  <span class="guide-step-num">1</span>
-                  <span class="guide-step-name">Slide to Catch</span>
+            <div id="guide-variant-steps">
+              <p class="modal-subtitle">Master the 4-step rhythm to build speed and stay balanced.</p>
+
+              <div class="guide-grid">
+                <div class="guide-step-card">
+                  <div class="guide-step-header">
+                    <span class="guide-step-num">1</span>
+                    <span class="guide-step-name">Slide to Catch</span>
+                  </div>
+                  <div class="guide-visual">
+                    <canvas id="stroke-preview-1" class="guide-canvas"></canvas>
+                  </div>
+                  <div class="guide-badge">Recovery <kbd>O</kbd></div>
+                  <p class="guide-copy">Slide into the catch with your oars raised to set up your stroke.</p>
                 </div>
-                <div class="guide-visual">
-                  <canvas id="stroke-preview-1" class="guide-canvas"></canvas>
+
+                <div class="guide-chevron" aria-hidden="true">&#8250;</div>
+
+                <div class="guide-step-card">
+                  <div class="guide-step-header">
+                    <span class="guide-step-num">2</span>
+                    <span class="guide-step-name">Dip Oars</span>
+                  </div>
+                  <div class="guide-visual">
+                    <canvas id="stroke-preview-2" class="guide-canvas"></canvas>
+                  </div>
+                  <div class="guide-badge">Drop Blades <kbd>Q</kbd> / <kbd>W</kbd></div>
+                  <p class="guide-copy">Drop both oar blades into the water together before you drive.</p>
                 </div>
-                <div class="guide-badge">Recovery <kbd>O</kbd></div>
-                <p class="guide-copy">Slide into the catch with your oars raised to set up your stroke.</p>
+
+                <div class="guide-chevron" aria-hidden="true">&#8250;</div>
+
+                <div class="guide-step-card">
+                  <div class="guide-step-header">
+                    <span class="guide-step-num">3</span>
+                    <span class="guide-step-name">Leg Drive</span>
+                  </div>
+                  <div class="guide-visual">
+                    <canvas id="stroke-preview-3" class="guide-canvas"></canvas>
+                  </div>
+                  <div class="guide-badge">Hold <kbd>Q</kbd>/<kbd>W</kbd> + Drive <kbd>P</kbd></div>
+                  <p class="guide-copy">Push with your legs to drive the boat forward through the water.</p>
+                </div>
+
+                <div class="guide-chevron" aria-hidden="true">&#8250;</div>
+
+                <div class="guide-step-card">
+                  <div class="guide-step-header">
+                    <span class="guide-step-num">4</span>
+                    <span class="guide-step-name">Raise Oars</span>
+                  </div>
+                  <div class="guide-visual">
+                    <canvas id="stroke-preview-4" class="guide-canvas"></canvas>
+                  </div>
+                  <div class="guide-badge">Release <kbd>Q</kbd> / <kbd>W</kbd></div>
+                  <p class="guide-copy">Lift your blades clear of the water before sliding to the catch again.</p>
+                </div>
               </div>
 
-              <div class="guide-chevron" aria-hidden="true">&#8250;</div>
-
-              <div class="guide-step-card">
-                <div class="guide-step-header">
-                  <span class="guide-step-num">2</span>
-                  <span class="guide-step-name">Dip Oars</span>
-                </div>
-                <div class="guide-visual">
-                  <canvas id="stroke-preview-2" class="guide-canvas"></canvas>
-                </div>
-                <div class="guide-badge">Drop Blades <kbd>Q</kbd> / <kbd>W</kbd></div>
-                <p class="guide-copy">Drop both oar blades into the water together before you drive.</p>
-              </div>
-
-              <div class="guide-chevron" aria-hidden="true">&#8250;</div>
-
-              <div class="guide-step-card">
-                <div class="guide-step-header">
-                  <span class="guide-step-num">3</span>
-                  <span class="guide-step-name">Leg Drive</span>
-                </div>
-                <div class="guide-visual">
-                  <canvas id="stroke-preview-3" class="guide-canvas"></canvas>
-                </div>
-                <div class="guide-badge">Hold <kbd>Q</kbd>/<kbd>W</kbd> + Drive <kbd>P</kbd></div>
-                <p class="guide-copy">Push with your legs to drive the boat forward through the water.</p>
-              </div>
-
-              <div class="guide-chevron" aria-hidden="true">&#8250;</div>
-
-              <div class="guide-step-card">
-                <div class="guide-step-header">
-                  <span class="guide-step-num">4</span>
-                  <span class="guide-step-name">Raise Oars</span>
-                </div>
-                <div class="guide-visual">
-                  <canvas id="stroke-preview-4" class="guide-canvas"></canvas>
-                </div>
-                <div class="guide-badge">Release <kbd>Q</kbd> / <kbd>W</kbd></div>
-                <p class="guide-copy">Lift your blades clear of the water before sliding to the catch again.</p>
-              </div>
+              <p class="guide-cycle-caption">Repeat the rhythm: Recover &rarr; Dip &rarr; Drive &rarr; Raise</p>
             </div>
 
-            <p class="guide-cycle-caption">Repeat the rhythm: Recover &rarr; Dip &rarr; Drive &rarr; Raise</p>
+            <div id="guide-variant-holistic" class="guide-holistic hidden">
+              <div class="guide-holistic-visual">
+                <canvas id="stroke-preview-holistic" class="guide-holistic-canvas"></canvas>
+              </div>
+              <p class="guide-holistic-copy">
+                Rowing is a continuous rhythm: drop both blades together at the catch, drive hard with your legs, and lift your blades clean before sliding back.
+              </p>
+            </div>
 
             <div class="modal-actions">
               <button id="guide-close-btn" class="primary-btn" type="button">I'm Ready!</button>

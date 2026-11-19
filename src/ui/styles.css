@@ -877,6 +877,43 @@ kbd {
   margin: 0;
 }
 
+.guide-card--holistic {
+  width: min(680px, 95%);
+}
+
+.guide-holistic {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  margin: 14px 0 18px;
+}
+
+.guide-holistic-visual {
+  width: min(560px, 100%);
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(144, 224, 239, 0.25);
+  background: #0a2238;
+  box-shadow: inset 0 0 24px rgba(3, 18, 34, 0.45);
+}
+
+.guide-holistic-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 560 / 200;
+}
+
+.guide-holistic-copy {
+  max-width: 560px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #cde6f5;
+  margin: 0;
+  text-align: center;
+}
+
 .mobile-gate {
   display: none;
   position: fixed;

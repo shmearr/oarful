@@ -9,8 +9,12 @@ import { PHYSICS_CONFIG } from '../config/physics.js';
 import { CameraProjection } from './CameraProjection.js';
 
 const LOOP_MS = 1500;
+const HOLISTIC_LOOP_MS = 3000;
 let guideRafId = null;
 let guideStartTime = 0;
+let guideLastTime = 0;
+let holisticDrift = 0;
+let activeVariant = 'step_by_step';
 
 function lerp(a, b, t) {
   return a + (b - a) * t;
@@ -138,10 +142,7 @@ function drawOar(ctx, proj, boat, oar, sideSign) {
   return pHandle;
 }
 
-function drawWaterEffects(ctx, proj, boat, pose, t) {
-  const cssWidth = 220;
-  const cssHeight = 132;
-
+function drawWaterEffects(ctx, proj, boat, pose, driftOffset, cssWidth, cssHeight) {
   // Water gradient matching WaterRenderer._drawWaterBase
   const waterGrad = ctx.createLinearGradient(0, 0, 0, cssHeight);
   waterGrad.addColorStop(0, '#0b3954');
@@ -150,14 +151,16 @@ function drawWaterEffects(ctx, proj, boat, pose, t) {
   ctx.fillRect(0, 0, cssWidth, cssHeight);
 
   // Procedural water wavelets drifting past boat
-  const driftOffset = pose.waterDrift * t;
   const step = 2.6;
+  const xSpan = cssWidth > 300 ? 20 : 10;
+  const xHalf = xSpan * 0.5;
+  const yHalf = cssWidth > 300 ? 4 : 3;
   ctx.strokeStyle = 'rgba(78, 168, 222, 0.18)';
   ctx.lineWidth = 1.2;
-  for (let gx = -5; gx <= 6; gx += step) {
-    for (let gy = -3; gy <= 3; gy += step) {
+  for (let gx = -xHalf; gx <= xHalf + 1; gx += step) {
+    for (let gy = -yHalf; gy <= yHalf; gy += step) {
       const stagger = (Math.round(gy / step) % 2) * (step * 0.5);
-      const wx = ((gx + stagger - driftOffset + 12) % 10) - 5;
+      const wx = ((((gx + stagger - driftOffset) % xSpan) + xSpan) % xSpan) - xHalf;
       const p1 = proj.project(wx, gy, 0);
       const p2 = proj.project(wx + 0.9, gy, 0);
       ctx.beginPath();
@@ -269,9 +272,10 @@ function drawWaterEffects(ctx, proj, boat, pose, t) {
   }
 }
 
-function drawStrokePose(canvas, pose, t) {
-  const cssWidth = 220;
-  const cssHeight = 132;
+function drawStrokePose(canvas, pose, driftOffset, options = {}) {
+  const cssWidth = options.cssWidth || 220;
+  const cssHeight = options.cssHeight || 132;
+  const pixelsPerMetre = options.pixelsPerMetre || 25;
   const dpr = typeof window !== 'undefined' ? Math.min(2, window.devicePixelRatio || 2) : 2;
   if (canvas.width !== cssWidth * dpr || canvas.height !== cssHeight * dpr) {
     canvas.width = cssWidth * dpr;
@@ -284,7 +288,7 @@ function drawStrokePose(canvas, pose, t) {
 
   const proj = new CameraProjection(cssWidth, cssHeight, {
     ...CAMERA_CONFIG,
-    pixelsPerMetre: 25,
+    pixelsPerMetre,
     forwardLeadM: 0
   });
   proj.originX = cssWidth * 0.50;
@@ -298,7 +302,7 @@ function drawStrokePose(canvas, pose, t) {
   const farOar = { angle: pose.oarAngle, depth: pose.depth, engaged: pose.engaged };
 
   // Water surface, ripples, wake & splashes
-  drawWaterEffects(ctx, proj, boat, pose, t);
+  drawWaterEffects(ctx, proj, boat, pose, driftOffset, cssWidth, cssHeight);
 
   // 1. Hull drop shadow
   const sternW = proj.projectBoatPoint(boat, 0, -PHYSICS_CONFIG.sternOffset, 0, 0);
@@ -606,23 +610,143 @@ const STEP_ANIMATORS = {
   }
 };
 
-function renderFrame(now) {
-  const elapsed = (now - guideStartTime) % LOOP_MS;
-  const t = elapsed / LOOP_MS;
+function getHolisticStrokePose(t) {
+  // Continuous 3-second full stroke loop:
+  // [0.00, 0.12] Catch: drop both blades into water with entry ripples
+  // [0.12, 0.48] Drive: push legs back with submerged blades, bow wake & swirl puddles
+  // [0.48, 0.60] Finish: lift blades clean out of water
+  // [0.60, 1.00] Recovery: slide forward to catch with blades raised
+  if (t < 0.12) {
+    const p = easeInOut(t / 0.12);
+    const depth = lerp(-0.14, 0.16, p);
+    const entryAge = t >= 0.05 ? (t - 0.05) * 3.0 : null;
+    return {
+      seatPos: -0.35,
+      torsoAngle: -0.50,
+      oarAngle: -0.95,
+      depth,
+      engaged: depth > 0.005,
+      waterDrift: 1.4,
+      wakeAlpha: 0.25,
+      entryRippleAge: entryAge,
+      puddles: null
+    };
+  }
 
-  for (const [id, getPose] of Object.entries(STEP_ANIMATORS)) {
-    const canvas = document.getElementById(id);
+  if (t < 0.48) {
+    const p = easeInOut((t - 0.12) / 0.36);
+    const oarAngle = lerp(-0.95, 0.65, p);
+    const entryAge = t < 0.30 ? (t - 0.05) * 3.0 : null;
+    const puddles = [0.16, 0.24, 0.32, 0.40].map((spawnT) => {
+      const age = (t - spawnT) * 3.0;
+      const spawnP = easeInOut(clamp((spawnT - 0.12) / 0.36, 0, 1));
+      return {
+        angle: lerp(-0.95, 0.65, spawnP),
+        age,
+        driftX: Math.max(0, age) * 1.4
+      };
+    });
+    return {
+      seatPos: lerp(-0.35, 0.35, p),
+      torsoAngle: lerp(-0.50, 0.45, p),
+      oarAngle,
+      depth: 0.16,
+      engaged: true,
+      waterDrift: lerp(1.4, 3.6, Math.sin(p * Math.PI * 0.5)),
+      wakeAlpha: lerp(0.25, 0.90, p),
+      entryRippleAge: entryAge,
+      puddles
+    };
+  }
+
+  if (t < 0.60) {
+    const p = easeInOut((t - 0.48) / 0.12);
+    const depth = lerp(0.16, -0.14, p);
+    const puddles = [0.32, 0.40].map((spawnT) => {
+      const age = (t - spawnT) * 3.0;
+      const spawnP = easeInOut(clamp((spawnT - 0.12) / 0.36, 0, 1));
+      return {
+        angle: lerp(-0.95, 0.65, spawnP),
+        age,
+        driftX: age * 1.4
+      };
+    });
+    return {
+      seatPos: 0.35,
+      torsoAngle: 0.45,
+      oarAngle: 0.65,
+      depth,
+      engaged: depth > 0.005,
+      waterDrift: lerp(3.4, 2.4, p),
+      wakeAlpha: lerp(0.90, 0.65, p),
+      entryRippleAge: null,
+      puddles
+    };
+  }
+
+  const p = easeInOut((t - 0.60) / 0.40);
+  const puddles = [0.40].map((spawnT) => {
+    const age = (t - spawnT) * 3.0;
+    const spawnP = easeInOut(clamp((spawnT - 0.12) / 0.36, 0, 1));
+    return {
+      angle: lerp(-0.95, 0.65, spawnP),
+      age,
+      driftX: age * 1.4
+    };
+  });
+  return {
+    seatPos: lerp(0.35, -0.35, p),
+    torsoAngle: lerp(0.45, -0.50, p),
+    oarAngle: lerp(0.65, -0.95, p),
+    depth: -0.14,
+    engaged: false,
+    waterDrift: lerp(2.4, 1.4, p),
+    wakeAlpha: lerp(0.65, 0.25, p),
+    entryRippleAge: null,
+    puddles
+  };
+}
+
+function renderFrame(now) {
+  const dt = Math.min(0.05, Math.max(0, (now - guideLastTime) / 1000));
+  guideLastTime = now;
+
+  if (activeVariant === 'holistic_loop') {
+    const elapsed = (now - guideStartTime) % HOLISTIC_LOOP_MS;
+    const t = elapsed / HOLISTIC_LOOP_MS;
+    const canvas = document.getElementById('stroke-preview-holistic');
     if (canvas) {
-      drawStrokePose(canvas, getPose(t), t);
+      const pose = getHolisticStrokePose(t);
+      holisticDrift += pose.waterDrift * dt;
+      drawStrokePose(canvas, pose, holisticDrift, {
+        cssWidth: 560,
+        cssHeight: 200,
+        pixelsPerMetre: 34
+      });
+    }
+  } else {
+    const elapsed = (now - guideStartTime) % LOOP_MS;
+    const t = elapsed / LOOP_MS;
+
+    for (const [id, getPose] of Object.entries(STEP_ANIMATORS)) {
+      const canvas = document.getElementById(id);
+      if (canvas) {
+        const pose = getPose(t);
+        drawStrokePose(canvas, pose, pose.waterDrift * t);
+      }
     }
   }
 
   guideRafId = requestAnimationFrame(renderFrame);
 }
 
-export function startStrokeGuidePreviews() {
+export function startStrokeGuidePreviews(variant = 'step_by_step') {
   stopStrokeGuidePreviews();
-  guideStartTime = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  activeVariant = variant;
+  const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  guideStartTime = now;
+  guideLastTime = now;
+  holisticDrift = 0;
   if (typeof requestAnimationFrame === 'function') {
     guideRafId = requestAnimationFrame(renderFrame);
   }

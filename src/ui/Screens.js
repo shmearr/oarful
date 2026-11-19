@@ -6,6 +6,14 @@
 import { loadPersonalBest } from './storage.js';
 import { startStrokeGuidePreviews, stopStrokeGuidePreviews } from '../rendering/StrokeGuidePreview.js';
 
+function getGuideVariantOverride() {
+  if (typeof window === 'undefined') return 'step_by_step';
+  const ab = new URLSearchParams(window.location.search).get('ab');
+  if (ab === 'holistic') return 'holistic_loop';
+  if (ab === 'steps') return 'step_by_step';
+  return 'step_by_step';
+}
+
 export function formatTime(seconds) {
   const mins = Math.floor(seconds / 60);
   const secs = seconds - mins * 60;
@@ -32,6 +40,9 @@ export class Screens {
     this.startBtn = document.getElementById('start-btn');
     this.guideBtn = document.getElementById('guide-btn');
     this.guideScreenEl = document.getElementById('guide-screen');
+    this.guideCardEl = document.getElementById('guide-card');
+    this.guideStepsEl = document.getElementById('guide-variant-steps');
+    this.guideHolisticEl = document.getElementById('guide-variant-holistic');
     this.guideCloseBtn = document.getElementById('guide-close-btn');
     this.guideXBtn = document.getElementById('guide-x-btn');
     this.closeHelpBtn = document.getElementById('close-help-btn');
@@ -222,9 +233,20 @@ export class Screens {
 
   openGuide() {
     if (!this.guideScreenEl) return;
+    const variant = getGuideVariantOverride();
+    const isHolistic = variant === 'holistic_loop';
+    if (this.guideCardEl) {
+      this.guideCardEl.classList.toggle('guide-card--holistic', isHolistic);
+    }
+    if (this.guideStepsEl) {
+      this.guideStepsEl.classList.toggle('hidden', isHolistic);
+    }
+    if (this.guideHolisticEl) {
+      this.guideHolisticEl.classList.toggle('hidden', !isHolistic);
+    }
     this.startScreenEl.classList.add('hidden');
     this.guideScreenEl.classList.remove('hidden');
-    startStrokeGuidePreviews();
+    startStrokeGuidePreviews(variant);
   }
 
   closeGuide() {
