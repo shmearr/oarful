@@ -5,14 +5,7 @@
 
 import { loadPersonalBest } from './storage.js';
 import { startStrokeGuidePreviews, stopStrokeGuidePreviews } from '../rendering/StrokeGuidePreview.js';
-
-function getGuideVariantOverride() {
-  if (typeof window === 'undefined') return 'step_by_step';
-  const ab = new URLSearchParams(window.location.search).get('ab');
-  if (ab === 'holistic') return 'holistic_loop';
-  if (ab === 'steps') return 'step_by_step';
-  return 'step_by_step';
-}
+import { getOnboardingVariant, ONBOARDING_VARIANTS } from './onboardingExperiment.js';
 
 export function formatTime(seconds) {
   const mins = Math.floor(seconds / 60);
@@ -233,8 +226,8 @@ export class Screens {
 
   openGuide() {
     if (!this.guideScreenEl) return;
-    const variant = getGuideVariantOverride();
-    const isHolistic = variant === 'holistic_loop';
+    const variant = getOnboardingVariant();
+    const isHolistic = variant === ONBOARDING_VARIANTS.HOLISTIC_LOOP;
     if (this.guideCardEl) {
       this.guideCardEl.classList.toggle('guide-card--holistic', isHolistic);
     }
