@@ -150,8 +150,19 @@ export class RaceScene extends Phaser.Scene {
         }
       },
       onStart: () => {
+        if (this.screens.isGuideOpen()) {
+          this.screens.closeGuide();
+          return true;
+        }
         if (this.phase === 'start') {
           this.startRace(this.screens.selectedDistance);
+          return true;
+        }
+        return false;
+      },
+      onEscape: () => {
+        if (this.screens.isGuideOpen()) {
+          this.screens.closeGuide();
           return true;
         }
         return false;

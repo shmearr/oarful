@@ -4,6 +4,7 @@
  */
 
 import { loadPersonalBest } from './storage.js';
+import { startStrokeGuidePreviews, stopStrokeGuidePreviews } from '../rendering/StrokeGuidePreview.js';
 
 export function formatTime(seconds) {
   const mins = Math.floor(seconds / 60);
@@ -29,6 +30,10 @@ export class Screens {
     this.startScreenEl = document.getElementById('start-screen');
     this.startPbEl = document.getElementById('start-pb');
     this.startBtn = document.getElementById('start-btn');
+    this.guideBtn = document.getElementById('guide-btn');
+    this.guideScreenEl = document.getElementById('guide-screen');
+    this.guideCloseBtn = document.getElementById('guide-close-btn');
+    this.guideXBtn = document.getElementById('guide-x-btn');
     this.closeHelpBtn = document.getElementById('close-help-btn');
     this.helpBtn = document.getElementById('help-btn');
 
@@ -83,6 +88,27 @@ export class Screens {
       if (this.onOpenHelp) this.onOpenHelp();
     });
 
+    if (this.guideBtn) {
+      this.guideBtn.addEventListener('click', () => {
+        this.guideBtn.blur();
+        this.openGuide();
+      });
+    }
+
+    if (this.guideCloseBtn) {
+      this.guideCloseBtn.addEventListener('click', () => {
+        this.guideCloseBtn.blur();
+        this.closeGuide();
+      });
+    }
+
+    if (this.guideXBtn) {
+      this.guideXBtn.addEventListener('click', () => {
+        this.guideXBtn.blur();
+        this.closeGuide();
+      });
+    }
+
     if (this.shareBtn) {
       this.shareBtn.addEventListener('click', () => {
         this.shareBtn.blur();
@@ -124,7 +150,28 @@ export class Screens {
     this.shareBtn.classList.toggle('copied', copied);
     if (this.shareResetTimer) clearTimeout(this.shareResetTimer);
     this.shareResetTimer = setTimeout(() => {
-      if (this.shareBtn) {
+      if (this.guideBtn) {
+      this.guideBtn.addEventListener('click', () => {
+        this.guideBtn.blur();
+        this.openGuide();
+      });
+    }
+
+    if (this.guideCloseBtn) {
+      this.guideCloseBtn.addEventListener('click', () => {
+        this.guideCloseBtn.blur();
+        this.closeGuide();
+      });
+    }
+
+    if (this.guideXBtn) {
+      this.guideXBtn.addEventListener('click', () => {
+        this.guideXBtn.blur();
+        this.closeGuide();
+      });
+    }
+
+    if (this.shareBtn) {
         this.shareBtn.textContent = 'SHARE RESULT';
         this.shareBtn.classList.remove('copied');
       }
@@ -167,6 +214,24 @@ export class Screens {
 
   hideStart() {
     this.startScreenEl.classList.add('hidden');
+  }
+
+  isGuideOpen() {
+    return Boolean(this.guideScreenEl && !this.guideScreenEl.classList.contains('hidden'));
+  }
+
+  openGuide() {
+    if (!this.guideScreenEl) return;
+    this.startScreenEl.classList.add('hidden');
+    this.guideScreenEl.classList.remove('hidden');
+    startStrokeGuidePreviews();
+  }
+
+  closeGuide() {
+    if (!this.guideScreenEl) return;
+    stopStrokeGuidePreviews();
+    this.guideScreenEl.classList.add('hidden');
+    this.startScreenEl.classList.remove('hidden');
   }
 
   showCountdown(secondsLeft) {
