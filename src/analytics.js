@@ -70,3 +70,61 @@ export function trackEvent(eventName, params = {}, win = getDefaultWindow()) {
 
   return enrichedParams;
 }
+
+export function trackRaceCapsize(
+  { distanceMode, distanceM, raceTimeSec, capsizeSide },
+  win = getDefaultWindow()
+) {
+  return trackEvent(
+    'race_capsize',
+    {
+      distance_mode: distanceMode,
+      distance_m: Number(Number(distanceM).toFixed(1)),
+      race_time_sec: Number(Number(raceTimeSec).toFixed(2)),
+      capsize_side: capsizeSide
+    },
+    win
+  );
+}
+
+export function trackPersonalBest(
+  { distanceMode, finishTimeSec, improvementSec = 0 },
+  win = getDefaultWindow()
+) {
+  return trackEvent(
+    'personal_best',
+    {
+      distance_mode: distanceMode,
+      finish_time_sec: Number(Number(finishTimeSec).toFixed(2)),
+      improvement_sec: Number(Number(improvementSec).toFixed(2))
+    },
+    win
+  );
+}
+
+export function trackShareResult(
+  { distanceMode, finishTimeSec, isPersonalBest },
+  win = getDefaultWindow()
+) {
+  return trackEvent(
+    'share',
+    {
+      method: 'clipboard',
+      content_type: 'race_result',
+      distance_mode: distanceMode,
+      finish_time_sec: Number(Number(finishTimeSec).toFixed(2)),
+      is_personal_best: Boolean(isPersonalBest)
+    },
+    win
+  );
+}
+
+export function trackSelectDistanceMode(distanceM, win = getDefaultWindow()) {
+  return trackEvent(
+    'select_distance_mode',
+    {
+      distance_mode: `${distanceM}m`
+    },
+    win
+  );
+}

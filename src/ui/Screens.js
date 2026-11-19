@@ -6,7 +6,13 @@
 import { loadPersonalBest } from './storage.js';
 import { startStrokeGuidePreviews, stopStrokeGuidePreviews } from '../rendering/StrokeGuidePreview.js';
 import { getOnboardingVariant, ONBOARDING_VARIANTS } from './onboardingExperiment.js';
-import { initOnboardingAnalytics, markTutorialViewed, trackEvent } from '../analytics.js';
+import {
+  initOnboardingAnalytics,
+  markTutorialViewed,
+  trackEvent,
+  trackSelectDistanceMode,
+  trackShareResult
+} from '../analytics.js';
 
 export function formatTime(seconds) {
   const mins = Math.floor(seconds / 60);
@@ -57,6 +63,7 @@ export class Screens {
     this.restartBtn = document.getElementById('restart-btn');
     this.resultsHelpBtn = document.getElementById('results-help-btn');
     this.lastShareMessage = '';
+    this.lastFinishMeta = null;
     this.shareResetTimer = null;
     this.guideOpenedAtMs = null;
 
@@ -64,10 +71,16 @@ export class Screens {
 
     this.mode200Btn.addEventListener('click', () => {
       this.mode200Btn.blur();
+      if (this.selectedDistance !== 200) {
+        trackSelectDistanceMode(200);
+      }
       this.setDistance(200);
     });
     this.mode500Btn.addEventListener('click', () => {
       this.mode500Btn.blur();
+      if (this.selectedDistance !== 500) {
+        trackSelectDistanceMode(500);
+      }
       this.setDistance(500);
     });
 
@@ -129,6 +142,9 @@ export class Screens {
 
   async _copyShareMessage() {
     if (!this.lastShareMessage || !this.shareBtn) return;
+    if (this.lastFinishMeta) {
+      trackShareResult(this.lastFinishMeta);
+    }
     let copied = false;
     try {
       if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
@@ -319,6 +335,11 @@ export class Screens {
     if (this.shareBtn) {
       const url = typeof window !== 'undefined' ? window.location.origin : 'https://oarful.vercel.app';
       this.lastShareMessage = buildShareMessage(courseLength, state.penalisedTime, state.penaltyCount, url);
+      this.lastFinishMeta = {
+        distanceMode: `${courseLength}m`,
+        finishTimeSec: Number(state.penalisedTime.toFixed(2)),
+        isPersonalBest: Boolean(isNewBest)
+      };
       this.shareBtn.textContent = 'SHARE RESULT';
       this.shareBtn.classList.remove('copied', 'hidden');
     }

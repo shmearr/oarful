@@ -17,9 +17,9 @@ import { HudOverlay } from '../ui/HudOverlay.js';
 import { InsetMap } from '../ui/InsetMap.js';
 import { DebugOverlay } from '../ui/DebugOverlay.js';
 import { Screens } from '../ui/Screens.js';
-import { savePersonalBest } from '../ui/storage.js';
+import { loadPersonalBest, savePersonalBest } from '../ui/storage.js';
 import { SoundEngine } from '../audio/SoundEngine.js';
-import { trackEvent } from '../analytics.js';
+import { trackEvent, trackPersonalBest, trackRaceCapsize } from '../analytics.js';
 
 function lerp(a, b, t) {
   return a + (b - a) * t;
@@ -320,6 +320,12 @@ export class RaceScene extends Phaser.Scene {
         this.phase = 'capsize_delay';
         this.lastOutcome = 'capsized';
         this.capsizeDelayTimer = this.capsizeDelayDuration;
+        trackRaceCapsize({
+          distanceMode: `${this.params.courseLength}m`,
+          distanceM: Math.max(0, this.state.boat.distance),
+          raceTimeSec: this.state.raceTime,
+          capsizeSide: this.state.balance.roll >= 0 ? 'near' : 'far'
+        });
         this.screens.hideCountdown();
         this.soundEngine.playCapsize();
       } else if (this.state.raceState === 'finished') {
@@ -331,7 +337,18 @@ export class RaceScene extends Phaser.Scene {
         });
         this.screens.hideCountdown();
         this.soundEngine.playFinish();
+        const prevPb = loadPersonalBest(this.params.courseLength);
         const pbResult = savePersonalBest(this.state.penalisedTime, this.state.raceTime, this.params.courseLength);
+        if (pbResult.isNewBest) {
+          const improvementSec = prevPb
+            ? Math.max(0, prevPb.penalisedTime - this.state.penalisedTime)
+            : 0;
+          trackPersonalBest({
+            distanceMode: `${this.params.courseLength}m`,
+            finishTimeSec: this.state.penalisedTime,
+            improvementSec
+          });
+        }
         this.hud.refreshPb(this.params.courseLength);
         this.screens.showFinish(this.state, this.params.courseLength, pbResult);
       }

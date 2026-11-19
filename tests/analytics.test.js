@@ -6,7 +6,11 @@ import {
   initOnboardingAnalytics,
   markTutorialViewed,
   resetAnalyticsStateForTest,
-  trackEvent
+  trackEvent,
+  trackPersonalBest,
+  trackRaceCapsize,
+  trackSelectDistanceMode,
+  trackShareResult
 } from '../src/analytics.js';
 
 function createMockGtagWindow() {
@@ -130,5 +134,96 @@ test('Analytics: dataLayer fallback and ad-blocker resilience never throw', () =
   assert.doesNotThrow(() => {
     initOnboardingAnalytics('holistic_loop', throwingWin);
     trackEvent('early_reset', { race_time_sec: 1.5 }, throwingWin);
+  });
+});
+
+test('Analytics: new lifecycle helpers (race_capsize, personal_best, share, select_distance_mode)', () => {
+  resetAnalyticsStateForTest();
+  const win = createMockGtagWindow();
+  initOnboardingAnalytics('step_by_step', win);
+  markTutorialViewed();
+
+  trackRaceCapsize(
+    {
+      distanceMode: '200m',
+      distanceM: 48.26,
+      raceTimeSec: 12.345,
+      capsizeSide: 'near'
+    },
+    win
+  );
+  assert.deepEqual(win.dataLayer[1], [
+    'event',
+    'race_capsize',
+    {
+      onboarding_variant: 'step_by_step',
+      viewed_tutorial: true,
+      distance_mode: '200m',
+      distance_m: 48.3,
+      race_time_sec: 12.35,
+      capsize_side: 'near'
+    }
+  ]);
+
+  trackPersonalBest(
+    {
+      distanceMode: '500m',
+      finishTimeSec: 94.864,
+      improvementSec: 3.126
+    },
+    win
+  );
+  assert.deepEqual(win.dataLayer[2], [
+    'event',
+    'personal_best',
+    {
+      onboarding_variant: 'step_by_step',
+      viewed_tutorial: true,
+      distance_mode: '500m',
+      finish_time_sec: 94.86,
+      improvement_sec: 3.13
+    }
+  ]);
+
+  trackShareResult(
+    {
+      distanceMode: '200m',
+      finishTimeSec: 38.456,
+      isPersonalBest: true
+    },
+    win
+  );
+  assert.deepEqual(win.dataLayer[3], [
+    'event',
+    'share',
+    {
+      onboarding_variant: 'step_by_step',
+      viewed_tutorial: true,
+      method: 'clipboard',
+      content_type: 'race_result',
+      distance_mode: '200m',
+      finish_time_sec: 38.46,
+      is_personal_best: true
+    }
+  ]);
+
+  trackSelectDistanceMode(500, win);
+  assert.deepEqual(win.dataLayer[4], [
+    'event',
+    'select_distance_mode',
+    {
+      onboarding_variant: 'step_by_step',
+      viewed_tutorial: true,
+      distance_mode: '500m'
+    }
+  ]);
+
+  // Ad-blocker resilience: undefined gtag and dataLayer fail silently
+  const emptyWin = {};
+  assert.doesNotThrow(() => {
+    trackRaceCapsize({ distanceMode: '200m', distanceM: 10, raceTimeSec: 3, capsizeSide: 'far' }, emptyWin);
+    trackPersonalBest({ distanceMode: '200m', finishTimeSec: 40, improvementSec: 0 }, emptyWin);
+    trackShareResult({ distanceMode: '200m', finishTimeSec: 40, isPersonalBest: false }, emptyWin);
+    trackSelectDistanceMode(200, emptyWin);
   });
 });
