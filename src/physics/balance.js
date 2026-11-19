@@ -32,9 +32,10 @@ export function stepBalance(balance, nearOar, farOar, seatAccel, torsoAngle, tor
   const farStable = farImmersion * (1 - clamp(farOar.crabSeverity || 0, 0, 1));
   const totalImmersion = nearStable + farStable;
 
-  // Hydrostatic restoring torque weakens with fatigue
+  // Hydrostatic restoring torque weakens with fatigue and high heel angles
   const fatigueScale = 1 - params.fatigueRollPenalty * clamp(fatigueLevel, 0, 1);
-  const restoringTorque = -params.rollStiffness * fatigueScale * balance.roll - params.rollDamping * balance.rollRate;
+  const heelSoftening = 1 - clamp((Math.abs(balance.roll) - 0.22) / Math.max(0.1, params.capsizeAngle - 0.22), 0, 0.45);
+  const restoringTorque = -params.rollStiffness * fatigueScale * heelSoftening * balance.roll - params.rollDamping * balance.rollRate;
 
   // Outrigger stabilization from submerged (non-crabbing) blades
   let outriggerTorque = -params.outriggerDamping * totalImmersion * balance.rollRate;

@@ -104,11 +104,11 @@ export const PHYSICS_CONFIG = {
   // Balance (signed roll, rad)
   rollInertia: 28.0,
   rollStiffness: 52.0,
-  rollDamping: 14.0,
+  rollDamping: 13.0,
   outriggerStiffness: 160.0,
   outriggerDamping: 44.0,
   outriggerSupportTorque: 18.0, // Supporting torque on blade's own side when submerged
-  oarAsymmetryRollFactor: 0.16,
+  oarAsymmetryRollFactor: 0.21,
   torsoRollFactor: 16.0,
   seatAccelRollFactor: 0.40,
   capsizeAngle: 0.52, // ~30 deg
