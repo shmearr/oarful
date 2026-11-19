@@ -120,7 +120,7 @@ export class RaceScene extends Phaser.Scene {
     }
     const handleRestart = () => {
       if ((this.phase === 'results' || this.phase === 'capsize_delay') && this.lastOutcome) {
-        trackEvent('game_replayed', {
+        trackEvent('game_replay', {
           distance_mode: `${this.params.courseLength}m`,
           previous_outcome: this.lastOutcome
         });
@@ -206,6 +206,13 @@ export class RaceScene extends Phaser.Scene {
   }
 
   startRace(courseLength = this.screens.selectedDistance) {
+    if ((this.phase === 'racing' || this.pausedFromPhase === 'racing') && this.state && this.state.raceTime < 10.0) {
+      trackEvent('early_reset', {
+        distance_mode: `${this.params.courseLength}m`,
+        race_time_sec: Number(this.state.raceTime.toFixed(2)),
+        distance_m: Number(this.state.boat.x.toFixed(2))
+      });
+    }
     this.soundEngine.unlock();
     this.params.courseLength = courseLength;
     this.waterRenderer.setCourseLength(courseLength);
@@ -301,7 +308,7 @@ export class RaceScene extends Phaser.Scene {
         const timeToFirstStrokeMs = this.raceReadyAtMs !== null
           ? Math.max(0, Math.round(performance.now() - this.raceReadyAtMs))
           : 0;
-        trackEvent('game_started', {
+        trackEvent('game_start', {
           distance_mode: `${this.params.courseLength}m`,
           time_to_first_stroke_ms: timeToFirstStrokeMs,
           is_replay: this.hasStartedOnce
@@ -318,7 +325,7 @@ export class RaceScene extends Phaser.Scene {
       } else if (this.state.raceState === 'finished') {
         this.phase = 'results';
         this.lastOutcome = 'completed';
-        trackEvent('race_completed', {
+        trackEvent('race_complete', {
           distance_mode: `${this.params.courseLength}m`,
           finish_time_sec: Number(this.state.penalisedTime.toFixed(2))
         });

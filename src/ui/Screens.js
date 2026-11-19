@@ -6,6 +6,7 @@
 import { loadPersonalBest } from './storage.js';
 import { startStrokeGuidePreviews, stopStrokeGuidePreviews } from '../rendering/StrokeGuidePreview.js';
 import { getOnboardingVariant, ONBOARDING_VARIANTS } from './onboardingExperiment.js';
+import { initOnboardingAnalytics, markTutorialViewed, trackEvent } from '../analytics.js';
 
 export function formatTime(seconds) {
   const mins = Math.floor(seconds / 60);
@@ -57,6 +58,9 @@ export class Screens {
     this.resultsHelpBtn = document.getElementById('results-help-btn');
     this.lastShareMessage = '';
     this.shareResetTimer = null;
+    this.guideOpenedAtMs = null;
+
+    initOnboardingAnalytics(getOnboardingVariant());
 
     this.mode200Btn.addEventListener('click', () => {
       this.mode200Btn.blur();
@@ -228,6 +232,9 @@ export class Screens {
     if (!this.guideScreenEl) return;
     const variant = getOnboardingVariant();
     const isHolistic = variant === ONBOARDING_VARIANTS.HOLISTIC_LOOP;
+    markTutorialViewed();
+    this.guideOpenedAtMs = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    trackEvent('tutorial_open', { onboarding_variant: variant });
     if (this.guideCardEl) {
       this.guideCardEl.classList.toggle('guide-card--holistic', isHolistic);
     }
@@ -244,9 +251,18 @@ export class Screens {
 
   closeGuide() {
     if (!this.guideScreenEl) return;
+    const wasOpen = this.isGuideOpen();
     stopStrokeGuidePreviews();
     this.guideScreenEl.classList.add('hidden');
     this.startScreenEl.classList.remove('hidden');
+    if (wasOpen) {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const timeSpentMs = this.guideOpenedAtMs !== null
+        ? Math.max(0, Math.round(now - this.guideOpenedAtMs))
+        : 0;
+      this.guideOpenedAtMs = null;
+      trackEvent('tutorial_close', { time_spent_ms: timeSpentMs });
+    }
   }
 
   showCountdown(secondsLeft) {
