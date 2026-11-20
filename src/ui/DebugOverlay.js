@@ -1,15 +1,37 @@
 /**
  * F2 Debug overlay: live physics telemetry + non-blocking tuning sliders.
+ * Gated to Vite dev mode or explicit QA query parameters (?debug=1 / ?qa=1).
  */
 
+export function isDebugModeEnabled({
+  search = typeof window !== 'undefined' && window.location ? window.location.search : '',
+  isDev = Boolean(typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.DEV)
+} = {}) {
+  if (isDev) return true;
+  if (!search) return false;
+  const params = new URLSearchParams(search);
+  const debug = params.get('debug');
+  const qa = params.get('qa');
+  return debug === '1' || debug === 'true' || qa === '1' || qa === 'true';
+}
+
 export class DebugOverlay {
-  constructor(params) {
+  constructor(params, { enabled = isDebugModeEnabled() } = {}) {
     this.params = params;
+    this.enabled = Boolean(enabled);
     this.root = document.getElementById('debug-overlay');
     this.telemetryEl = document.getElementById('debug-telemetry');
     this.slidersContainer = document.getElementById('debug-sliders');
+    this.hintEl = document.getElementById('hud-debug-hint');
     this.visible = false;
 
+    if (!this.enabled) {
+      if (this.root) this.root.classList.add('hidden');
+      if (this.hintEl) this.hintEl.classList.add('hidden');
+      return;
+    }
+
+    if (this.hintEl) this.hintEl.classList.remove('hidden');
     this._buildSliders();
   }
 
@@ -57,12 +79,13 @@ export class DebugOverlay {
   }
 
   toggle() {
+    if (!this.enabled) return;
     this.visible = !this.visible;
     this.root.classList.toggle('hidden', !this.visible);
   }
 
   update(state) {
-    if (!this.visible) return;
+    if (!this.enabled || !this.visible) return;
     const b = state.boat;
     const r = state.rower;
     const n = state.oars.near;
