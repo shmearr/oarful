@@ -2,10 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+  CASE_STUDY_URL,
   getAnalyticsContext,
   initOnboardingAnalytics,
   markTutorialViewed,
   resetAnalyticsStateForTest,
+  trackCaseStudyClick,
   trackEvent,
   trackPersonalBest,
   trackRaceCapsize,
@@ -225,5 +227,41 @@ test('Analytics: new lifecycle helpers (race_capsize, personal_best, share, sele
     trackPersonalBest({ distanceMode: '200m', finishTimeSec: 40, improvementSec: 0 }, emptyWin);
     trackShareResult({ distanceMode: '200m', finishTimeSec: 40, isPersonalBest: false }, emptyWin);
     trackSelectDistanceMode(200, emptyWin);
+    trackCaseStudyClick({ screenState: 'start_menu', onboardingVariant: 'step_by_step' }, emptyWin);
+  });
+});
+
+test('Analytics: trackCaseStudyClick pushes case_study_click and handles undefined dataLayer safely', () => {
+  resetAnalyticsStateForTest();
+  const win = createMockGtagWindow();
+  initOnboardingAnalytics('holistic_loop', win);
+
+  trackCaseStudyClick({ screenState: 'post_race', onboardingVariant: 'holistic_loop' }, win);
+  assert.deepEqual(win.dataLayer[1], [
+    'event',
+    'case_study_click',
+    {
+      onboarding_variant: 'holistic_loop',
+      viewed_tutorial: false,
+      link_url: CASE_STUDY_URL,
+      screen_state: 'post_race'
+    }
+  ]);
+
+  // GTM dataLayer-only fallback
+  const gtmWin = { dataLayer: [] };
+  trackCaseStudyClick({ screenState: 'start_menu', onboardingVariant: 'step_by_step' }, gtmWin);
+  assert.deepEqual(gtmWin.dataLayer[0], {
+    event: 'case_study_click',
+    onboarding_variant: 'step_by_step',
+    viewed_tutorial: false,
+    link_url: CASE_STUDY_URL,
+    screen_state: 'start_menu'
+  });
+
+  // Undefined dataLayer & null window never throw
+  assert.doesNotThrow(() => {
+    trackCaseStudyClick({ screenState: 'start_menu', onboardingVariant: 'step_by_step' }, {});
+    trackCaseStudyClick({ screenState: 'post_race', onboardingVariant: 'holistic_loop' }, null);
   });
 });

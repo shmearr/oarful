@@ -973,6 +973,53 @@ kbd {
   }
 }
 
+.portfolio-footer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  display: flex;
+  justify-content: center;
+  padding: 0 12px;
+  pointer-events: none;
+  z-index: 30;
+  transition: opacity 0.2s ease;
+}
+
+.portfolio-footer--hidden {
+  opacity: 0;
+}
+
+.portfolio-footer-inner {
+  pointer-events: auto;
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgba(205, 230, 245, 0.72);
+  background: rgba(11, 19, 43, 0.72);
+  border: 1px solid rgba(144, 224, 239, 0.14);
+  border-radius: 999px;
+  padding: 5px 14px;
+  backdrop-filter: blur(4px);
+}
+
+.portfolio-footer--hidden .portfolio-footer-inner,
+.portfolio-footer--hidden .portfolio-footer-link {
+  pointer-events: none;
+}
+
+.portfolio-footer-link {
+  color: rgba(224, 251, 252, 0.88);
+  text-decoration: none;
+  font-weight: 600;
+  transition: color 0.15s ease, opacity 0.15s ease;
+}
+
+.portfolio-footer-link:hover {
+  color: #ffd166;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 .hidden {
   display: none !important;
 }

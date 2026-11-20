@@ -9,6 +9,7 @@ import { getOnboardingVariant, ONBOARDING_VARIANTS } from './onboardingExperimen
 import {
   initOnboardingAnalytics,
   markTutorialViewed,
+  trackCaseStudyClick,
   trackEvent,
   trackSelectDistanceMode,
   trackShareResult
@@ -62,6 +63,9 @@ export class Screens {
     this.shareBtn = document.getElementById('share-btn');
     this.restartBtn = document.getElementById('restart-btn');
     this.resultsHelpBtn = document.getElementById('results-help-btn');
+    this.portfolioFooterEl = document.getElementById('portfolio-footer');
+    this.portfolioFooterLink = document.getElementById('portfolio-footer-link');
+    this.footerScreenState = 'start_menu';
     this.lastShareMessage = '';
     this.lastFinishMeta = null;
     this.shareResetTimer = null;
@@ -134,6 +138,16 @@ export class Screens {
       this.shareBtn.addEventListener('click', () => {
         this.shareBtn.blur();
         this._copyShareMessage();
+      });
+    }
+
+    if (this.portfolioFooterLink) {
+      this.portfolioFooterLink.addEventListener('click', () => {
+        this.portfolioFooterLink.blur();
+        trackCaseStudyClick({
+          screenState: this.footerScreenState || 'start_menu',
+          onboardingVariant: getOnboardingVariant()
+        });
       });
     }
 
@@ -225,8 +239,15 @@ export class Screens {
     }
   }
 
+  _setFooterState(screenState) {
+    this.footerScreenState = screenState;
+    if (!this.portfolioFooterEl) return;
+    this.portfolioFooterEl.classList.toggle('portfolio-footer--hidden', !screenState);
+  }
+
   showStart({ canResume = false } = {}) {
     this.refreshStartPb();
+    this._setFooterState('start_menu');
     this.startScreenEl.classList.remove('hidden');
     this.countdownEl.classList.add('hidden');
     this.resultsScreenEl.classList.add('hidden');
@@ -238,6 +259,7 @@ export class Screens {
 
   hideStart() {
     this.startScreenEl.classList.add('hidden');
+    this._setFooterState(null);
   }
 
   isGuideOpen() {
@@ -282,6 +304,7 @@ export class Screens {
   }
 
   showCountdown(secondsLeft) {
+    this._setFooterState(null);
     this.startScreenEl.classList.add('hidden');
     this.resultsScreenEl.classList.add('hidden');
     this.countdownEl.classList.remove('hidden');
@@ -293,6 +316,7 @@ export class Screens {
   }
 
   showGo(waitingForInput) {
+    this._setFooterState(null);
     this.startScreenEl.classList.add('hidden');
     this.resultsScreenEl.classList.add('hidden');
     this.countdownEl.classList.remove('hidden');
@@ -306,6 +330,7 @@ export class Screens {
   }
 
   showCapsize(state, courseLength) {
+    this._setFooterState('post_race');
     this.startScreenEl.classList.add('hidden');
     this.countdownEl.classList.add('hidden');
     this.resultsScreenEl.classList.remove('hidden');
@@ -329,6 +354,7 @@ export class Screens {
   }
 
   showFinish(state, courseLength, { isNewBest, best }) {
+    this._setFooterState('post_race');
     this.startScreenEl.classList.add('hidden');
     this.countdownEl.classList.add('hidden');
     this.resultsScreenEl.classList.remove('hidden');

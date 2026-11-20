@@ -119,6 +119,9 @@ export function trackShareResult(
   );
 }
 
+export const CASE_STUDY_URL =
+  'https://sameerbhagwat.vercel.app/oarful.html?utm_source=oarful_game&utm_medium=footer_cta';
+
 export function trackSelectDistanceMode(distanceM, win = getDefaultWindow()) {
   return trackEvent(
     'select_distance_mode',
@@ -127,4 +130,18 @@ export function trackSelectDistanceMode(distanceM, win = getDefaultWindow()) {
     },
     win
   );
+}
+
+export function trackCaseStudyClick(
+  { screenState = 'start_menu', linkUrl = CASE_STUDY_URL, onboardingVariant = null } = {},
+  win = getDefaultWindow()
+) {
+  const params = {
+    link_url: linkUrl,
+    screen_state: screenState
+  };
+  if (onboardingVariant) {
+    params.onboarding_variant = onboardingVariant;
+  }
+  return trackEvent('case_study_click', params, win);
 }
