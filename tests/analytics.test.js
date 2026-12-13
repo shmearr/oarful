@@ -15,36 +15,27 @@ import {
   trackShareResult
 } from '../src/analytics.js';
 
-function createMockGtagWindow() {
-  const dataLayer = [];
-  const win = {
-    dataLayer,
-    gtag: (...args) => {
-      dataLayer.push(args);
-    }
+function createMockTracker() {
+  const events = [];
+  const trackFn = (eventName, params) => {
+    events.push([eventName, params]);
   };
-  return win;
+  return { events, trackFn };
 }
 
-test('Analytics: sets persistent onboarding_variant user property and enriches funnel events', () => {
+test('Analytics: stores onboarding_variant context and enriches funnel events', () => {
   resetAnalyticsStateForTest();
-  const win = createMockGtagWindow();
+  const { events, trackFn } = createMockTracker();
 
-  initOnboardingAnalytics('holistic_loop', win);
-  assert.deepEqual(win.dataLayer[0], [
-    'set',
-    'user_properties',
-    { onboarding_variant: 'holistic_loop' }
-  ]);
+  initOnboardingAnalytics('holistic_loop');
   assert.deepEqual(getAnalyticsContext(), {
     onboarding_variant: 'holistic_loop',
     viewed_tutorial: false
   });
 
   // Before tutorial is viewed, viewed_tutorial is false
-  trackEvent('game_start', { distance_mode: '200m' }, win);
-  assert.deepEqual(win.dataLayer[1], [
-    'event',
+  trackEvent('game_start', { distance_mode: '200m' }, trackFn);
+  assert.deepEqual(events[0], [
     'game_start',
     {
       onboarding_variant: 'holistic_loop',
@@ -55,9 +46,8 @@ test('Analytics: sets persistent onboarding_variant user property and enriches f
 
   // Opening tutorial flips viewed_tutorial to true
   markTutorialViewed();
-  trackEvent('tutorial_open', {}, win);
-  assert.deepEqual(win.dataLayer[2], [
-    'event',
+  trackEvent('tutorial_open', {}, trackFn);
+  assert.deepEqual(events[1], [
     'tutorial_open',
     {
       onboarding_variant: 'holistic_loop',
@@ -65,9 +55,8 @@ test('Analytics: sets persistent onboarding_variant user property and enriches f
     }
   ]);
 
-  trackEvent('tutorial_close', { time_spent_ms: 2450 }, win);
-  assert.deepEqual(win.dataLayer[3], [
-    'event',
+  trackEvent('tutorial_close', { time_spent_ms: 2450 }, trackFn);
+  assert.deepEqual(events[2], [
     'tutorial_close',
     {
       onboarding_variant: 'holistic_loop',
@@ -76,9 +65,8 @@ test('Analytics: sets persistent onboarding_variant user property and enriches f
     }
   ]);
 
-  trackEvent('early_reset', { distance_mode: '200m', race_time_sec: 4.2, distance_m: 12.5 }, win);
-  assert.deepEqual(win.dataLayer[4], [
-    'event',
+  trackEvent('early_reset', { distance_mode: '200m', race_time_sec: 4.2, distance_m: 12.5 }, trackFn);
+  assert.deepEqual(events[3], [
     'early_reset',
     {
       onboarding_variant: 'holistic_loop',
@@ -89,60 +77,38 @@ test('Analytics: sets persistent onboarding_variant user property and enriches f
     }
   ]);
 
-  trackEvent('race_complete', { distance_mode: '200m', finish_time_sec: 41.12 }, win);
-  trackEvent('game_replay', { distance_mode: '200m', previous_outcome: 'completed' }, win);
-  assert.equal(win.dataLayer[5][1], 'race_complete');
-  assert.equal(win.dataLayer[5][2].onboarding_variant, 'holistic_loop');
-  assert.equal(win.dataLayer[5][2].viewed_tutorial, true);
-  assert.equal(win.dataLayer[6][1], 'game_replay');
-  assert.equal(win.dataLayer[6][2].onboarding_variant, 'holistic_loop');
-  assert.equal(win.dataLayer[6][2].viewed_tutorial, true);
+  trackEvent('race_complete', { distance_mode: '200m', finish_time_sec: 41.12 }, trackFn);
+  trackEvent('game_replay', { distance_mode: '200m', previous_outcome: 'completed' }, trackFn);
+  assert.equal(events[4][0], 'race_complete');
+  assert.equal(events[4][1].onboarding_variant, 'holistic_loop');
+  assert.equal(events[4][1].viewed_tutorial, true);
+  assert.equal(events[5][0], 'game_replay');
+  assert.equal(events[5][1].onboarding_variant, 'holistic_loop');
+  assert.equal(events[5][1].viewed_tutorial, true);
 });
 
-test('Analytics: dataLayer fallback and ad-blocker resilience never throw', () => {
+test('Analytics: non-browser and ad-blocker resilience never throw', () => {
   resetAnalyticsStateForTest();
 
-  // GTM dataLayer-only (no gtag function)
-  const gtmWin = { dataLayer: [] };
-  initOnboardingAnalytics('step_by_step', gtmWin);
-  trackEvent('game_start', { distance_mode: '500m' }, gtmWin);
-  assert.deepEqual(gtmWin.dataLayer[0], {
-    event: 'user_properties_set',
-    onboarding_variant: 'step_by_step'
-  });
-  assert.deepEqual(gtmWin.dataLayer[1], {
-    event: 'game_start',
-    onboarding_variant: 'step_by_step',
-    viewed_tutorial: false,
-    distance_mode: '500m'
-  });
-
-  // Ad-blocker: missing gtag/dataLayer or throwing gtag/dataLayer
+  // Default tracker in Node (no window) and null tracker fail silently
   assert.doesNotThrow(() => {
-    initOnboardingAnalytics('holistic_loop', null);
+    initOnboardingAnalytics('holistic_loop');
+    trackEvent('tutorial_open', {});
     trackEvent('tutorial_open', {}, null);
   });
 
-  const throwingWin = {
-    gtag: () => {
-      throw new Error('Blocked by adblocker');
-    },
-    dataLayer: {
-      push: () => {
-        throw new Error('Blocked by adblocker');
-      }
-    }
+  const throwingTracker = () => {
+    throw new Error('Blocked by adblocker');
   };
   assert.doesNotThrow(() => {
-    initOnboardingAnalytics('holistic_loop', throwingWin);
-    trackEvent('early_reset', { race_time_sec: 1.5 }, throwingWin);
+    trackEvent('early_reset', { race_time_sec: 1.5 }, throwingTracker);
   });
 });
 
-test('Analytics: new lifecycle helpers (race_capsize, personal_best, share, select_distance_mode)', () => {
+test('Analytics: lifecycle helpers (race_capsize, personal_best, share, select_distance_mode)', () => {
   resetAnalyticsStateForTest();
-  const win = createMockGtagWindow();
-  initOnboardingAnalytics('step_by_step', win);
+  const { events, trackFn } = createMockTracker();
+  initOnboardingAnalytics('step_by_step');
   markTutorialViewed();
 
   trackRaceCapsize(
@@ -152,10 +118,9 @@ test('Analytics: new lifecycle helpers (race_capsize, personal_best, share, sele
       raceTimeSec: 12.345,
       capsizeSide: 'near'
     },
-    win
+    trackFn
   );
-  assert.deepEqual(win.dataLayer[1], [
-    'event',
+  assert.deepEqual(events[0], [
     'race_capsize',
     {
       onboarding_variant: 'step_by_step',
@@ -173,10 +138,9 @@ test('Analytics: new lifecycle helpers (race_capsize, personal_best, share, sele
       finishTimeSec: 94.864,
       improvementSec: 3.126
     },
-    win
+    trackFn
   );
-  assert.deepEqual(win.dataLayer[2], [
-    'event',
+  assert.deepEqual(events[1], [
     'personal_best',
     {
       onboarding_variant: 'step_by_step',
@@ -193,10 +157,9 @@ test('Analytics: new lifecycle helpers (race_capsize, personal_best, share, sele
       finishTimeSec: 38.456,
       isPersonalBest: true
     },
-    win
+    trackFn
   );
-  assert.deepEqual(win.dataLayer[3], [
-    'event',
+  assert.deepEqual(events[2], [
     'share',
     {
       onboarding_variant: 'step_by_step',
@@ -209,9 +172,8 @@ test('Analytics: new lifecycle helpers (race_capsize, personal_best, share, sele
     }
   ]);
 
-  trackSelectDistanceMode(500, win);
-  assert.deepEqual(win.dataLayer[4], [
-    'event',
+  trackSelectDistanceMode(500, trackFn);
+  assert.deepEqual(events[3], [
     'select_distance_mode',
     {
       onboarding_variant: 'step_by_step',
@@ -220,25 +182,23 @@ test('Analytics: new lifecycle helpers (race_capsize, personal_best, share, sele
     }
   ]);
 
-  // Ad-blocker resilience: undefined gtag and dataLayer fail silently
-  const emptyWin = {};
+  // Ad-blocker resilience: missing tracker fails silently
   assert.doesNotThrow(() => {
-    trackRaceCapsize({ distanceMode: '200m', distanceM: 10, raceTimeSec: 3, capsizeSide: 'far' }, emptyWin);
-    trackPersonalBest({ distanceMode: '200m', finishTimeSec: 40, improvementSec: 0 }, emptyWin);
-    trackShareResult({ distanceMode: '200m', finishTimeSec: 40, isPersonalBest: false }, emptyWin);
-    trackSelectDistanceMode(200, emptyWin);
-    trackCaseStudyClick({ screenState: 'start_menu', onboardingVariant: 'step_by_step' }, emptyWin);
+    trackRaceCapsize({ distanceMode: '200m', distanceM: 10, raceTimeSec: 3, capsizeSide: 'far' }, null);
+    trackPersonalBest({ distanceMode: '200m', finishTimeSec: 40, improvementSec: 0 }, null);
+    trackShareResult({ distanceMode: '200m', finishTimeSec: 40, isPersonalBest: false }, null);
+    trackSelectDistanceMode(200, null);
+    trackCaseStudyClick({ screenState: 'start_menu', onboardingVariant: 'step_by_step' }, null);
   });
 });
 
-test('Analytics: trackCaseStudyClick pushes case_study_click and handles undefined dataLayer safely', () => {
+test('Analytics: trackCaseStudyClick sends case_study_click and handles missing tracker safely', () => {
   resetAnalyticsStateForTest();
-  const win = createMockGtagWindow();
-  initOnboardingAnalytics('holistic_loop', win);
+  const { events, trackFn } = createMockTracker();
+  initOnboardingAnalytics('holistic_loop');
 
-  trackCaseStudyClick({ screenState: 'post_race', onboardingVariant: 'holistic_loop' }, win);
-  assert.deepEqual(win.dataLayer[1], [
-    'event',
+  trackCaseStudyClick({ screenState: 'post_race', onboardingVariant: 'holistic_loop' }, trackFn);
+  assert.deepEqual(events[0], [
     'case_study_click',
     {
       onboarding_variant: 'holistic_loop',
@@ -248,20 +208,8 @@ test('Analytics: trackCaseStudyClick pushes case_study_click and handles undefin
     }
   ]);
 
-  // GTM dataLayer-only fallback
-  const gtmWin = { dataLayer: [] };
-  trackCaseStudyClick({ screenState: 'start_menu', onboardingVariant: 'step_by_step' }, gtmWin);
-  assert.deepEqual(gtmWin.dataLayer[0], {
-    event: 'case_study_click',
-    onboarding_variant: 'step_by_step',
-    viewed_tutorial: false,
-    link_url: CASE_STUDY_URL,
-    screen_state: 'start_menu'
-  });
-
-  // Undefined dataLayer & null window never throw
   assert.doesNotThrow(() => {
-    trackCaseStudyClick({ screenState: 'start_menu', onboardingVariant: 'step_by_step' }, {});
+    trackCaseStudyClick({ screenState: 'start_menu', onboardingVariant: 'step_by_step' }, undefined);
     trackCaseStudyClick({ screenState: 'post_race', onboardingVariant: 'holistic_loop' }, null);
   });
 });

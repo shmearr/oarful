@@ -1,6 +1,9 @@
 import Phaser from 'phaser';
+import { inject } from '@vercel/analytics';
 import { RaceScene } from './scenes/RaceScene.js';
 import './ui/styles.css';
+
+inject();
 
 const config = {
   type: Phaser.AUTO,
