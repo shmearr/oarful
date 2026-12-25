@@ -1,7 +1,7 @@
 {
-  "name": "qwrow",
+  "name": "oarful",
   "version": "0.1.0",
-  "description": "QWROW — A QWOP-style physics-driven single scull rowing game",
+  "description": "Oarful — A QWOP-style physics-driven single scull rowing game",
   "type": "module",
   "engines": {
     "node": ">=26.0.0"

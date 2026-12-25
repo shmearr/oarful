@@ -1,5 +1,5 @@
 /**
- * Control bindings for QWROW.
+ * Control bindings for Oarful.
  * Uses character-based matching (event.key) as primary, supporting both
  * QWERTY (Q/W/O/P) and French AZERTY equivalent oar keys (A/Z/O/P),
  * with physical event.code fallback for non-Latin keyboard layouts.

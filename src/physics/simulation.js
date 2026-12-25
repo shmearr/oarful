@@ -1,5 +1,5 @@
 /**
- * Pure deterministic simulation step for QWROW.
+ * Pure deterministic simulation step for Oarful.
  * Imports only relative .js modules; no Phaser, no browser globals, no RNG/time.
  */
 

@@ -1,6 +1,9 @@
-# QWROW
+# Oarful
 
-A lightweight, physics-driven, QWOP-style single scull 500m sprint game built with Phaser 3 and Vite.
+A lightweight, physics-driven, QWOP-style single scull sprint game (200m & 500m) built with Phaser 3 and Vite.
+
+- **Play live (desktop browser):** https://oarful.vercel.app
+- **PM Case Study:** https://sameerbhagwat.vercel.app/oarful.html
 
 ## Controls
 
@@ -9,7 +12,7 @@ A lightweight, physics-driven, QWOP-style single scull 500m sprint game built wi
 - **P**: Leg drive — slide seat toward bow and open torso.
 - **O**: Recovery — slide seat toward stern and fold torso.
 - **R**: Instant restart.
-- **F2**: Toggle physics debug overlay.
+- **F2**: Toggle physics debug overlay (dev mode / `?debug=1`).
 
 ## Requirements
 
@@ -34,7 +37,7 @@ The production static bundle is output to `dist/`.
 
 ## Testing
 
-Run the headless deterministic physics simulation test suite (`node:test`):
+Run the headless deterministic physics, telemetry, and UI regression test suite (55 tests via `node:test`):
 
 ```bash
 npm test
